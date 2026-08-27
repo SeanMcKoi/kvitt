@@ -2,6 +2,7 @@ package com.backend.kvitt.receipt;
 
 import com.backend.kvitt.user.User;
 import jakarta.persistence.*;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,10 +15,13 @@ public class Receipt {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Setter
     private String storeName;
 
+    @Setter
     private LocalDate receiptDate;
 
+    @Setter
     private BigDecimal totalAmount;
 
     @ManyToOne
@@ -35,24 +39,12 @@ public class Receipt {
         return storeName;
     }
 
-    public void setStoreName(String storeName) {
-        this.storeName = storeName;
-    }
-
     public LocalDate getReceiptDate() {
         return receiptDate;
     }
 
-    public void setReceiptDate(LocalDate receiptDate) {
-        this.receiptDate = receiptDate;
-    }
-
     public BigDecimal getTotalAmount() {
         return totalAmount;
-    }
-
-    public void setTotalAmount(BigDecimal totalAmount) {
-        this.totalAmount = totalAmount;
     }
 
     public User getUser() {
