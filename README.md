@@ -1,16 +1,21 @@
 
 ## Starting Application:
-Start PostgreSQL:
+### Start PostgreSQL:
 
 ``docker compose -f Docker/compose.yaml up -d``
 
-Start Spring Boot:
+### Start Spring Boot:
 
 ``./mvnw spring-boot:run``
 
-Get receipts
+### You're now ready to check REST on Swagger!
+http://localhost:8080/swagger-ui/index.html#/
 
+
+### In CLI:
 ``curl http://localhost:8080/api/receipts``
+
+
 
 ## Connecting to PostgreSQL DB with IntelliJ:
 
