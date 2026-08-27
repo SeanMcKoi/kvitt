@@ -20,7 +20,7 @@ http://localhost:8080/swagger-ui/index.html#/
 ## Connecting to PostgreSQL DB with IntelliJ:
 
 1. Update the Database Name
-   - In the IntelliJ window from your screenshot, find the Database field.
+   - In the IntelliJ window, find the Database field.
    - Change postgres to kvitt. 
    
  
