@@ -2,7 +2,7 @@
 ## Starting Application:
 ### Start PostgreSQL:
 
-``docker compose -f Docker/compose.yaml up -d``
+``docker compose -f Docker/compose.yml up -d``
 
 ### Start Spring Boot:
 
