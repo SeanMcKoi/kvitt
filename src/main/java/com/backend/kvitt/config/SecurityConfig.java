@@ -22,7 +22,8 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/webjars/**",          // Whitelists static UI dependencies
                                 "/api/receipts/**",     // Whitelists GET, POST, and /ocr receipt paths
-                                "/api/receipts"         // Whitelists base GET receipts endpoint
+                                "/api/receipts",        // Whitelists base GET receipts endpoint
+                                "/api/users/**"         // Whitelists users endpoint
                         ).permitAll()
                         .anyRequest().authenticated()
                 );
