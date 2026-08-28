@@ -1,10 +1,7 @@
 package com.backend.kvitt.user;
 
 import com.backend.kvitt.receipt.Receipt;
-import com.backend.kvitt.receipt.ReceiptRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -13,30 +10,34 @@ import java.util.List;
 @RequestMapping("/api/users")
 public class UserController {
 
-    private final UserRepository userRepository;
-    private final ReceiptRepository receiptRepository;
+    private final UserService userService;
 
-    public UserController(UserRepository userRepository, ReceiptRepository receiptRepository) {
-        this.userRepository = userRepository;
-        this.receiptRepository = receiptRepository;
+    public UserController(UserService userService) {
+        this.userService = userService;
     }
 
-    @PostMapping
-    public User createUser(@RequestBody User user) {
-        return userRepository.save(user);
+    @GetMapping
+    public List<UserResponse> getAllUsers() {
+        return userService.getAllUsers();
+    }
+
+    @GetMapping("/email/{email}")
+    public UserResponse getUserByEmail(@PathVariable String email) {
+        return userService.getUserByEmail(email);
     }
 
     @GetMapping("/{id}")
-    public User getUserById(@PathVariable Long id) {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id: " + id));
+    public UserResponse getUserById(@PathVariable Long id) {
+        return userService.getUserById(id);
     }
 
     @GetMapping("/{id}/receipts")
     public List<Receipt> getUserReceipts(@PathVariable Long id) {
-        if (!userRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with id: " + id);
-        }
-        return receiptRepository.findByUserId(id);
+        return userService.getUserReceipts(id);
+    }
+
+    @PostMapping
+    public UserResponse createUser(@RequestBody User user) {
+        return userService.createUser(user);
     }
 }

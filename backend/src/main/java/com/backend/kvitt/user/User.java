@@ -1,7 +1,6 @@
 package com.backend.kvitt.user;
 
 import com.backend.kvitt.receipt.Receipt;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,11 +17,15 @@ public class User {
     private Long id;
 
     @Setter
+    @Column(nullable = false)
     private String email;
 
     @Setter
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonManagedReference
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            fetch = FetchType.LAZY
+    )
     private List<Receipt> receipts;
 
     public User() {

@@ -48,7 +48,7 @@ The backend and database run entirely inside Docker containers via configuration
 ### Step 2: Manage Frontend (Local Machine)
 Run your frontend server locally to take advantage of hot-reloading. Open a separate terminal window and run:
 ```bash
-cd frontend && npm run dev
+ ./rebuild
 ```
 
 ---
