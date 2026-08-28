@@ -34,3 +34,22 @@ http://localhost:8080/swagger-ui/index.html#/
    - Go to the Schemas tab (right next to Options in your screenshot).
    - Check the box for All schemas or your specific application schema (usually public).
    - Click OK to save.
+
+
+## DEV
+
+### Daily Development WorkflowStep 
+#### Step 1: Start your backend infrastructure
+ Run from your project root folder to start your DB and Java app
+
+```cd backend && docker compose -f Docker/compose.yml up -d```
+
+#### Step 2: Start your frontend server 
+Open new terminal window (from root) and write
+```cd frontend && npm run dev```
+
+You can now open http://localhost:5173 in your browser, log in with an email, and start saving receipts directly into your Docker PostgreSQL database!
+
+### Editing backend code
+Whenever you update backend code, you just need to pass the --build flag to reconstruct the container binary:
+```bashdocker compose -f Docker/compose.yml up -d --build```
