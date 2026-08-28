@@ -6,11 +6,19 @@ interface User {
     email: string;
 }
 
+interface ReceiptItem {
+    id: number;
+    name: string;
+    price: number;
+    quantity: number;
+}
+
 interface Receipt {
     id: number;
     storeName: string;
-    receiptDate: string;
-    totalAmount: number;
+    receiptDate: string | null;
+    totalAmount: number | null;
+    items: ReceiptItem[];
     user: { id: number };
 }
 
@@ -18,6 +26,8 @@ export default function App() {
     const [email, setEmail] = useState("");
     const [user, setUser] = useState<User | null>(null);
     const [receipts, setReceipts] = useState<Receipt[]>([]);
+    const [selectedReceiptId, setSelectedReceiptId] = useState<number | null>(null);
+
     const [storeName, setStoreName] = useState("");
     const [totalAmount, setTotalAmount] = useState("");
 
@@ -38,6 +48,7 @@ export default function App() {
                 }
 
                 const data: Receipt[] = await res.json();
+
                 setReceipts(data);
             } catch (err) {
                 console.error("Error fetching receipts:", err);
@@ -62,10 +73,12 @@ export default function App() {
                 } else {
                     alert("Login failed.");
                 }
+
                 return;
             }
 
             const data: User = await res.json();
+
             setUser(data);
         } catch (err) {
             console.error("Login error:", err);
@@ -119,6 +132,23 @@ export default function App() {
         setUser(null);
         setEmail("");
         setReceipts([]);
+        setSelectedReceiptId(null);
+    };
+
+    const handleReceiptClick = (receiptId: number) => {
+        setSelectedReceiptId((currentId) =>
+            currentId === receiptId ? null : receiptId
+        );
+    };
+
+    const formatDate = (date: string | null) => {
+        if (!date) {
+            return "Unknown date";
+        }
+
+        const [year, month, day] = date.split("-");
+
+        return `${day}.${month}.${year}`;
     };
 
     if (!user) {
@@ -200,18 +230,99 @@ export default function App() {
             {receipts.length === 0 ? (
                 <p>No receipts found.</p>
             ) : (
-                <ul>
-                    {receipts.map((receipt) => (
-                        <li key={receipt.id}>
-                            <strong>{receipt.storeName}</strong>
-                            {" - "}
-                            {receipt.totalAmount} kr
-                            {" ("}
-                            {receipt.receiptDate}
-                            {")"}
-                        </li>
-                    ))}
-                </ul>
+                <div>
+                    {receipts.map((receipt) => {
+                        const isSelected =
+                            selectedReceiptId === receipt.id;
+
+                        return (
+                            <div
+                                key={receipt.id}
+                                style={{
+                                    border: "1px solid #ddd",
+                                    borderRadius: "8px",
+                                    marginBottom: "10px",
+                                    overflow: "hidden",
+                                }}
+                            >
+                                <button
+                                    onClick={() =>
+                                        handleReceiptClick(receipt.id)
+                                    }
+                                    style={{
+                                        width: "100%",
+                                        padding: "15px",
+                                        textAlign: "left",
+                                        background: "none",
+                                        border: "none",
+                                        cursor: "pointer",
+                                        color: "#08060d",
+                                    }}
+                                >
+                                    <strong>
+                                        {receipt.storeName}
+                                    </strong>
+
+                                    {" — "}
+
+                                    {formatDate(receipt.receiptDate)}
+
+                                    <span
+                                        style={{
+                                            float: "right",
+                                        }}
+                                    >
+                                        {isSelected ? "▲" : "▼"}
+                                    </span>
+                                </button>
+
+                                {isSelected && (
+                                    <div
+                                        style={{
+                                            padding: "15px",
+                                            borderTop: "1px solid #ddd",
+                                            color: "#08060d",
+                                        }}
+                                    >
+                                        <h3>Items</h3>
+
+                                        {receipt.items &&
+                                        receipt.items.length > 0 ? (
+                                            <ul>
+                                                {receipt.items.map((item) => (
+                                                    <li key={item.id}>
+                                                        <strong>
+                                                            {item.name}
+                                                        </strong>
+
+                                                        {" — "}
+
+                                                        {item.quantity} ×{" "}
+
+                                                        {item.price.toFixed(2)} kr
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        ) : (
+                                            <p>
+                                                No items found for this receipt.
+                                            </p>
+                                        )}
+
+                                        {receipt.totalAmount !== null && (
+                                            <p>
+                                                <strong>
+                                                    Total:{" "}
+                                                    {receipt.totalAmount.toFixed(2)} kr
+                                                </strong>
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
             )}
         </div>
     );
