@@ -1,9 +1,14 @@
 package com.backend.kvitt.receipt;
 
+import com.backend.kvitt.ocr.OcrResponse;
 import com.backend.kvitt.ocr.OcrService;
+import com.backend.kvitt.user.User;
+import com.backend.kvitt.user.UserRepository;
+import net.sourceforge.tess4j.TesseractException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @CrossOrigin(origins = "http://localhost:5173")
@@ -13,10 +18,16 @@ public class ReceiptController {
 
     private final ReceiptService receiptService;
     private final OcrService ocrService;
+    private final UserRepository userRepository;
 
-    public ReceiptController(ReceiptService receiptService, OcrService ocrService) {
+    public ReceiptController(
+            ReceiptService receiptService,
+            OcrService ocrService,
+            UserRepository userRepository
+    ) {
         this.receiptService = receiptService;
         this.ocrService = ocrService;
+        this.userRepository = userRepository;
     }
 
     @GetMapping
@@ -25,17 +36,61 @@ public class ReceiptController {
     }
 
     @GetMapping("/{id}")
-    public Receipt getReceipt(@PathVariable Long id) {
+    public Receipt getReceipt(
+            @PathVariable Long id
+    ) {
         return receiptService.getReceipt(id);
     }
 
     @PostMapping
-    public Receipt createReceipt(@RequestBody Receipt receipt) {
-        return receiptService.saveReceipt(receipt);
+    public Receipt createReceipt(
+            @RequestBody Receipt receipt
+    ) {
+        return receiptService.saveReceipt(
+                receipt
+        );
     }
 
-    @PostMapping("/ocr")
-    public String processReceipt(@RequestParam("image") MultipartFile image) {
-        return ocrService.processImage(image);
+    @PostMapping(
+            value = "/ocr",
+            consumes = "multipart/form-data",
+            produces = "application/json"
+    )
+    public Receipt processReceipt(
+            @RequestParam("image")
+            MultipartFile image,
+
+            @RequestParam("userId")
+            Long userId
+    ) throws IOException, TesseractException {
+
+        /*
+         * 1. Run OCR.
+         */
+        OcrResponse ocrResponse =
+                ocrService.extractText(image);
+
+        /*
+         * 2. Find the user.
+         */
+        User user =
+                userRepository.findById(userId)
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "User not found: "
+                                                + userId
+                                )
+                        );
+
+        /*
+         * 3. Save OCR result to:
+         *
+         * receipts
+         * receipt_items
+         */
+        return receiptService.saveFromOcr(
+                ocrResponse,
+                user
+        );
     }
 }

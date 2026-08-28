@@ -1,15 +1,87 @@
 package com.backend.kvitt.ocr;
 
+import net.sourceforge.tess4j.Tesseract;
+import net.sourceforge.tess4j.TesseractException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
 
 @Service
 public class OcrService {
 
-    public String processImage(MultipartFile image) {
+    private final String tessdataPath;
+    private final String language;
+    private final ReceiptParser receiptParser;
 
-        // OCR will go here later
+    public OcrService(
+            @Value("${kvitt.ocr.tessdata-path}") String tessdataPath,
+            @Value("${kvitt.ocr.language}") String language,
+            ReceiptParser receiptParser
+    ) {
+        this.tessdataPath = tessdataPath;
+        this.language = language;
+        this.receiptParser = receiptParser;
+    }
 
-        return "OCR text goes here";
+    public OcrResponse extractText(MultipartFile file)
+            throws IOException, TesseractException {
+
+        BufferedImage original =
+                ImageIO.read(file.getInputStream());
+
+        if (original == null) {
+            throw new IOException("Could not read image");
+        }
+
+        BufferedImage processed =
+                preprocess(original);
+
+        Tesseract tesseract = new Tesseract();
+
+        tesseract.setDatapath(tessdataPath);
+        tesseract.setLanguage(language);
+
+        String rawText =
+                tesseract.doOCR(processed);
+
+        System.out.println("========== OCR RAW TEXT ==========");
+        System.out.println(rawText);
+        System.out.println("========== END OCR RAW TEXT ==========");
+
+        return receiptParser.parse(rawText);
+    }
+
+    private BufferedImage preprocess(
+            BufferedImage original
+    ) {
+
+        int width = original.getWidth();
+        int height = original.getHeight();
+
+        BufferedImage grayscale =
+                new BufferedImage(
+                        width,
+                        height,
+                        BufferedImage.TYPE_BYTE_GRAY
+                );
+
+        Graphics2D graphics =
+                grayscale.createGraphics();
+
+        graphics.drawImage(
+                original,
+                0,
+                0,
+                null
+        );
+
+        graphics.dispose();
+
+        return grayscale;
     }
 }
