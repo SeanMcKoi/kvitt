@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import "./App.css";
 
 interface User {
     id: number;
@@ -20,7 +21,6 @@ export default function App() {
     const [storeName, setStoreName] = useState("");
     const [totalAmount, setTotalAmount] = useState("");
 
-    // Fetch receipts whenever a user logs in
     useEffect(() => {
         if (!user) {
             setReceipts([]);
@@ -48,7 +48,6 @@ export default function App() {
         fetchReceipts();
     }, [user]);
 
-    // Login: find existing user by email
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -67,15 +66,13 @@ export default function App() {
             }
 
             const data: User = await res.json();
-
             setUser(data);
         } catch (err) {
             console.error("Login error:", err);
-            alert("Login failed. Is the backend container running?");
+            alert("Login failed. Is the backend running?");
         }
     };
 
-    // Submit a new receipt linked to the logged-in user
     const handleUpload = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -124,18 +121,12 @@ export default function App() {
         setReceipts([]);
     };
 
-    // Login screen
     if (!user) {
         return (
-            <div
-                style={{
-                    padding: "40px",
-                    fontFamily: "sans-serif",
-                    maxWidth: "300px",
-                    margin: "auto",
-                }}
-            >
-                <h2>Kvitt Login</h2>
+            <div className="container">
+                <h1>Kvitt</h1>
+
+                <h2>Login</h2>
 
                 <form onSubmit={handleLogin}>
                     <input
@@ -144,65 +135,44 @@ export default function App() {
                         value={email}
                         required
                         onChange={(e) => setEmail(e.target.value)}
-                        style={{
-                            width: "100%",
-                            padding: "8px",
-                            marginBottom: "10px",
-                        }}
                     />
 
                     <input
                         type="password"
-                        placeholder="Password (Any)"
-                        style={{
-                            width: "100%",
-                            padding: "8px",
-                            marginBottom: "10px",
-                        }}
+                        placeholder="Password"
                     />
 
-                    <button
-                        type="submit"
-                        style={{
-                            width: "100%",
-                            padding: "10px",
-                        }}
-                    >
+                    <button type="submit">
                         Sign In
                     </button>
                 </form>
+
+                <div className="info-box">
+                    <p>
+                        Sign in to view your receipts and track your spending.
+                    </p>
+                </div>
             </div>
         );
     }
 
-    // Logged-in user
     return (
-        <div
-            style={{
-                padding: "20px",
-                fontFamily: "sans-serif",
-                maxWidth: "600px",
-                margin: "auto",
-            }}
-        >
-            <h2>
-                Welcome, {user.email} (ID: {user.id})
-            </h2>
+        <div className="container">
+            <h1>Kvitt</h1>
 
-            <button onClick={handleLogout}>Logout</button>
+            <p>
+                Welcome, <strong>{user.email}</strong>
+            </p>
+
+            <button onClick={handleLogout}>
+                Logout
+            </button>
 
             <hr />
 
-            <h3>Add New Receipt</h3>
+            <h2>Add New Receipt</h2>
 
-            <form
-                onSubmit={handleUpload}
-                style={{
-                    display: "flex",
-                    gap: "10px",
-                    marginBottom: "20px",
-                }}
-            >
+            <form onSubmit={handleUpload}>
                 <input
                     type="text"
                     placeholder="Store Name (e.g. KIWI)"
@@ -225,7 +195,7 @@ export default function App() {
                 </button>
             </form>
 
-            <h3>Your Receipts</h3>
+            <h2>Your Receipts</h2>
 
             {receipts.length === 0 ? (
                 <p>No receipts found.</p>
