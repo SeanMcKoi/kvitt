@@ -1,0 +1,2 @@
+#!/bin/bash
+(cd backend/Docker && docker compose down -v && docker compose up -d) && cd frontend && npm run dev

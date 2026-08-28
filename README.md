@@ -36,9 +36,18 @@ http://localhost:8080/swagger-ui/index.html#/
    - Click OK to save.
 
 
-## DEV
+# DEV
 
-### Daily Development WorkflowStep 
+## Daily Development Workflow
+
+### In Root folder (kvitt/)
+```./start```
+
+This command will spin up Docker containers and start npm run dev.
+
+You can now open http://localhost:5173 in your browser, log in with an email, and start saving receipts directly into your Docker PostgreSQL database!
+
+### Alternatively:
 #### Step 1: Start your backend infrastructure
  Run from your project root folder to start your DB and Java app
 
@@ -46,10 +55,10 @@ http://localhost:8080/swagger-ui/index.html#/
 
 #### Step 2: Start your frontend server 
 Open new terminal window (from root) and write
-```cd frontend && npm run dev```
 
-You can now open http://localhost:5173 in your browser, log in with an email, and start saving receipts directly into your Docker PostgreSQL database!
+```cd frontend && npm run dev```
 
 ### Editing backend code
 Whenever you update backend code, you just need to pass the --build flag to reconstruct the container binary:
-```bashdocker compose -f Docker/compose.yml up -d --build```
+
+```docker compose -f Docker/compose.yml up -d --build```

@@ -23,12 +23,14 @@ export default function App() {
     // Fetch receipts when a user successfully "logs in"
     useEffect(() => {
         if (user) {
-            fetch("http://localhost:8080/api/receipts")
+            // Query the user sub-resource instead of the global catalog
+            fetch(`http://localhost:8080/api/users/${user.id}/receipts`)
                 .then((res) => res.json())
                 .then((data) => setReceipts(data))
                 .catch((err) => console.error("Error fetching receipts:", err));
         }
     }, [user]);
+
 
     // Mock login: Looks up or creates a user ID by email
     const handleLogin = async (e: React.FormEvent) => {
