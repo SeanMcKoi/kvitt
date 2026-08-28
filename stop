@@ -1,0 +1,9 @@
+#!/bin/bash
+echo "Stopping Docker containers..."
+(cd backend/Docker && docker compose down)
+
+echo "Cleaning up local development ports..."
+# This kills any stray node/vite servers on port 5173 gracefully
+kill -9 $(lsof -t -i:5173) 2>/dev/null
+
+echo "Everything successfully stopped!"

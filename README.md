@@ -1,64 +1,78 @@
+# 🧾 Kvitt — Receipt Management Application
 
-## Starting Application:
-### Start PostgreSQL:
+A full-stack application based on microservices with a Java Spring Boot backend, a PostgreSQL database, and a Vite-powered React frontend.
 
-``docker compose -f Docker/compose.yml up -d``
+---
 
-### Start Spring Boot:
+## 🚀 Quick Start (Recommended)
 
-``./mvnw spring-boot:run``
+Manage your entire application stack using the automated automation scripts from the project root directory (`kvitt/`).
 
-### You're now ready to check REST on Swagger!
-http://localhost:8080/swagger-ui/index.html#/
+### 1. Start Everything
+Run this command to clear database volumes, boot up the Docker container network, and launch the frontend dev server concurrently:
+```bash
+./start
+```
+* **Frontend UI:** [http://localhost:5173](http://localhost:5173) (Log in with any email to begin saving receipts).
+* **Backend API Docs:** [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
+### 2. Stop Everything
+When you are finished working, run this command to cleanly spin down your active Docker container infrastructure and free up your local machine development ports:
+```bash
+./stop
+```
 
-### In CLI:
-``curl http://localhost:8080/api/receipts``
+---
 
+## 🛠️ Manual Development Workflow
 
+If you need to isolate or debug parts of the stack manually, use these steps.
 
-## Connecting to PostgreSQL DB with IntelliJ:
+### Step 1: Manage Database & Backend (Docker Container)
+The backend and database run entirely inside Docker containers via configuration files located under the `backend/Docker/` workspace folder.
 
-1. Update the Database Name
-   - In the IntelliJ window, find the Database field.
-   - Change postgres to kvitt. 
-   
- 
-2. Fill in the Credentials 
-    - User: postgres
-   - Password: postgres
-   
+* **Start the backend stack:**
+  ```bash
+  cd backend/Docker && docker compose up -d
+  ```
+* **Check live container boot logs:**
+  ```bash
+  docker logs kvitt-backend
+  ```
+* **Rebuild after changing backend code:**
+  If you make changes to Java files, you must force Docker to bypass the cache and rebuild the `.jar` executable:
+  ```bash
+  cd backend/Docker && docker compose down -v && docker compose build --no-cache && docker compose up -d
+  ```
 
-3. Test and Enable Schemas
-   - Click Test Connection at the bottom to ensure it succeeds.
-   - Go to the Schemas tab (right next to Options in your screenshot).
-   - Check the box for All schemas or your specific application schema (usually public).
-   - Click OK to save.
+### Step 2: Manage Frontend (Local Machine)
+Run your frontend server locally to take advantage of hot-reloading. Open a separate terminal window and run:
+```bash
+cd frontend && npm run dev
+```
 
+---
 
-# DEV
+## API Testing Reference
 
-## Daily Development Workflow
+### Quick Health Check via CLI
+Verify that your database table relations are loading successfully by querying a user profile:
+```bash
+curl -X 'GET' 'http://localhost:8080/api/users/1' -H 'accept: */*'
+```
 
-### In Root folder (kvitt/)
-```./start```
+---
 
-This command will spin up Docker containers and start npm run dev.
+## Connecting to PostgreSQL DB with IntelliJ
 
-You can now open http://localhost:5173 in your browser, log in with an email, and start saving receipts directly into your Docker PostgreSQL database!
+To browse database tables (`users`, `receipts`) directly within your IDE:
 
-### Alternatively:
-#### Step 1: Start your backend infrastructure
- Run from your project root folder to start your DB and Java app
-
-```cd backend && docker compose -f Docker/compose.yml up -d```
-
-#### Step 2: Start your frontend server 
-Open new terminal window (from root) and write
-
-```cd frontend && npm run dev```
-
-### Editing backend code
-Whenever you update backend code, you just need to pass the --build flag to reconstruct the container binary:
-
-```docker compose -f Docker/compose.yml up -d --build```
+1. **Open Database Panel:** In IntelliJ, add a new **PostgreSQL** Data Source.
+2. **Update Database Name:** Change the database field target from `postgres` to **`kvitt`**.
+3. **Fill in Credentials:**
+    * **User:** `postgres`
+    * **Password:** `postgres`
+    * **URL:** `jdbc:postgresql://localhost:5432/kvitt`
+4. **Test and Enable Schemas:**
+    * Click **Test Connection** at the bottom to ensure the driver establishes link access.
+    * Go to the **Schemas** tab, check the box for **All schemas** (or select `public`), and click **OK**.
