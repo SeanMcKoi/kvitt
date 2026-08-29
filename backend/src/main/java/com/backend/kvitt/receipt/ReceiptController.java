@@ -50,11 +50,10 @@ public class ReceiptController {
             @RequestBody CreateReceiptRequest request,
             @AuthenticationPrincipal UserDetails userDetails  // Get logged-in user
     ) {
-        // Get the authenticated user
+
         User user = userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Create receipt
         Receipt receipt = new Receipt();
         receipt.setStoreName(request.storeName());
         receipt.setReceiptDate(request.receiptDate() != null ?
@@ -78,15 +77,10 @@ public class ReceiptController {
             Long userId
     ) throws IOException, TesseractException {
 
-        /*
-         * 1. Run OCR.
-         */
+
         OcrResponse ocrResponse =
                 ocrService.extractText(image);
 
-        /*
-         * 2. Find the user.
-         */
         User user =
                 userRepository.findById(userId)
                         .orElseThrow(() ->
@@ -96,12 +90,7 @@ public class ReceiptController {
                                 )
                         );
 
-        /*
-         * 3. Save OCR result to:
-         *
-         * receipts
-         * receipt_items
-         */
+
         return receiptService.saveFromOcr(
                 ocrResponse,
                 user

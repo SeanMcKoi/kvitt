@@ -60,9 +60,7 @@ public class ReceiptService {
 
         Receipt receipt = new Receipt();
 
-        /*
-         * Receipt information
-         */
+
         receipt.setStoreName(
                 ocrResponse.merchant()
         );
@@ -81,9 +79,7 @@ public class ReceiptService {
 
         receipt.setUser(user);
 
-        /*
-         * Receipt items
-         */
+
         if (ocrResponse.items() != null) {
 
             for (ReceiptItem ocrItem : ocrResponse.items()) {
@@ -126,16 +122,11 @@ public class ReceiptService {
             }
         }
 
-        /*
-         * Persist receipt + all ReceiptItems.
-         */
+
         Receipt saved =
                 receiptRepository.save(receipt);
 
-        /*
-         * Force the persistence context to synchronize
-         * with PostgreSQL before returning.
-         */
+
         receiptRepository.flush();
 
         return saved;
