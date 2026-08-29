@@ -3,6 +3,7 @@ package com.backend.kvitt.user;
 import com.backend.kvitt.receipt.Receipt;
 import com.backend.kvitt.receipt.ReceiptRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -13,13 +14,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final ReceiptRepository receiptRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
-            ReceiptRepository receiptRepository
+            ReceiptRepository receiptRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
         this.receiptRepository = receiptRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public List<UserResponse> getAllUsers() {
@@ -33,7 +37,15 @@ public class UserService {
     }
 
     public UserResponse createUser(User user) {
-        User savedUser = userRepository.save(user);
+
+        String hashedPassword = passwordEncoder.encode(user.getPassword());
+
+        User userToSave = new User(
+                user.getEmail(),
+                hashedPassword
+        );
+
+        User savedUser = userRepository.save(userToSave);
 
         return new UserResponse(
                 savedUser.getId(),

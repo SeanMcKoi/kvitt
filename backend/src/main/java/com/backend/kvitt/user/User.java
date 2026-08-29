@@ -17,8 +17,11 @@ public class User {
     private Long id;
 
     @Setter
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true)
     private String email;
+
+    @Column(nullable = false)
+    private String password;
 
     @Setter
     @OneToMany(
@@ -31,7 +34,8 @@ public class User {
     public User() {
     }
 
-    public User(String email) {
+    public User(String email, String password) {
         this.email = email;
+        this.password = password;
     }
 }

@@ -1,8 +1,8 @@
-INSERT INTO users (email)
+INSERT INTO users (email, password)
 VALUES
-    ('sean@example.com'),
-    ('test@example.com'),
-    ('demo@example.com');
+    ('sean@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'),
+    ('test@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'),
+    ('demo@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy');
 
 INSERT INTO receipts (store_name, receipt_date, total_amount, user_id)
 VALUES
