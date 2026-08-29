@@ -42,13 +42,13 @@ The backend and database run entirely inside Docker containers via configuration
 * **Rebuild after changing backend code:**
   If you make changes to Java files, you must force Docker to bypass the cache and rebuild the `.jar` executable:
   ```bash
-  cd backend/Docker && docker compose down -v && docker compose build --no-cache && docker compose up -d
+  ./rebuild
   ```
 
 ### Step 2: Manage Frontend (Local Machine)
 Run your frontend server locally to take advantage of hot-reloading. Open a separate terminal window and run:
 ```bash
- ./rebuild
+ npm run dev
 ```
 
 ---
