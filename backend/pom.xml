@@ -132,6 +132,23 @@
     <build>
         <plugins>
 
+            <!-- Flyway -->
+            <plugin>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-maven-plugin</artifactId>
+                <version>12.4.0</version>
+                <configuration>
+                    <!-- Hardcode local developer credentials for convenience -->
+                    <url>jdbc:postgresql://localhost:5432/kvitt</url>
+                    <user>postgres</user>
+                    <password>postgres</password>
+
+                    <!-- Crucial: Explicitly lift the safety lock for clean operations -->
+                    <cleanDisabled>false</cleanDisabled>
+                </configuration>
+            </plugin>
+
+
             <!-- Spring Boot -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>

@@ -1,9 +1,12 @@
 #!/bin/bash
-echo "Stopping Docker containers..."
-(cd backend/Docker && docker compose down)
+PROJECT_ROOT=$(pwd)
 
-echo "Cleaning up local development ports..."
-# This kills any stray node/vite servers on port 5173 gracefully
-kill -9 $(lsof -t -i:5173) 2>/dev/null
+echo "🛑 Stopping and removing Docker containers..."
+cd "$PROJECT_ROOT/backend/Docker"
+docker compose down
 
-echo "Everything successfully stopped!"
+echo "🧹 Clearing and releasing development network ports..."
+# Kills local Vite servers (5173/5174) and any stuck Spring instances (8080)
+kill -9 $(lsof -t -i:8080,5173,5174) 2>/dev/null
+
+echo "✅ All services stopped and ports successfully freed!"

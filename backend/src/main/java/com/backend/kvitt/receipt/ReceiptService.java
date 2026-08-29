@@ -15,16 +15,14 @@ public class ReceiptService {
 
     private final ReceiptRepository receiptRepository;
 
-    public ReceiptService(ReceiptRepository receiptRepository) {
+    public ReceiptService(
+            ReceiptRepository receiptRepository
+    ) {
         this.receiptRepository = receiptRepository;
     }
 
     public List<Receipt> getAllReceipts() {
         return receiptRepository.findAll();
-    }
-
-    public Receipt saveReceipt(Receipt receipt) {
-        return receiptRepository.save(receipt);
     }
 
     public List<Receipt> getReceiptsForUser(Long userId) {
@@ -38,6 +36,97 @@ public class ReceiptService {
                                 "Receipt not found: " + id
                         )
                 );
+    }
+
+    @Transactional
+    public Receipt createManualReceipt(
+            CreateReceiptRequest request,
+            User user
+    ) {
+
+        if (request == null) {
+            throw new IllegalArgumentException(
+                    "Receipt request cannot be null"
+            );
+        }
+
+        if (user == null) {
+            throw new IllegalArgumentException(
+                    "User cannot be null"
+            );
+        }
+
+        Receipt receipt = new Receipt();
+
+        receipt.setStoreName(
+                request.storeName()
+        );
+
+        receipt.setReceiptDate(
+                request.receiptDate() != null
+                        ? LocalDate.parse(
+                        request.receiptDate()
+                )
+                        : LocalDate.now()
+        );
+
+        receipt.setTotalAmount(
+                request.totalAmount()
+        );
+
+        receipt.setUser(user);
+
+        /*
+         * Add manual line items
+         */
+        if (request.items() != null) {
+
+            for (
+                    CreateReceiptItemRequest itemRequest
+                    : request.items()
+            ) {
+
+                if (itemRequest == null) {
+                    continue;
+                }
+
+                if (
+                        itemRequest.name() == null
+                                || itemRequest.name().isBlank()
+                ) {
+                    continue;
+                }
+
+                ReceiptItem item = new ReceiptItem();
+
+                item.setName(
+                        itemRequest.name()
+                );
+
+                item.setQuantity(
+                        itemRequest.quantity()
+                );
+
+                item.setPrice(
+                        itemRequest.price()
+                );
+
+                /*
+                 * This sets both sides of the relationship:
+                 *
+                 * receipt.items -> item
+                 * item.receipt  -> receipt
+                 */
+                receipt.addItem(item);
+            }
+        }
+
+        Receipt saved =
+                receiptRepository.save(receipt);
+
+        receiptRepository.flush();
+
+        return saved;
     }
 
     @Transactional
@@ -60,13 +149,14 @@ public class ReceiptService {
 
         Receipt receipt = new Receipt();
 
-
         receipt.setStoreName(
                 ocrResponse.merchant()
         );
 
         receipt.setReceiptDate(
-                parseDate(ocrResponse.date())
+                parseDate(
+                        ocrResponse.date()
+                )
         );
 
         if (ocrResponse.total() != null) {
@@ -79,17 +169,21 @@ public class ReceiptService {
 
         receipt.setUser(user);
 
-
         if (ocrResponse.items() != null) {
 
-            for (ReceiptItem ocrItem : ocrResponse.items()) {
+            for (
+                    ReceiptItem ocrItem
+                    : ocrResponse.items()
+            ) {
 
                 if (ocrItem == null) {
                     continue;
                 }
 
-                if (ocrItem.getName() == null
-                        || ocrItem.getName().isBlank()) {
+                if (
+                        ocrItem.getName() == null
+                                || ocrItem.getName().isBlank()
+                ) {
                     continue;
                 }
 
@@ -109,40 +203,36 @@ public class ReceiptService {
                         ocrItem.getPrice()
                 );
 
-                /*
-                 * IMPORTANT:
-                 *
-                 * addItem() sets:
-                 *
-                 * item.receipt = receipt
-                 *
-                 * which is what populates receipt_id.
-                 */
                 receipt.addItem(item);
             }
         }
 
-
         Receipt saved =
                 receiptRepository.save(receipt);
-
 
         receiptRepository.flush();
 
         return saved;
     }
 
-    private LocalDate parseDate(String date) {
+    private LocalDate parseDate(
+            String date
+    ) {
 
-        if (date == null || date.isBlank()) {
+        if (
+                date == null
+                        || date.isBlank()
+        ) {
             return null;
         }
 
         try {
 
-            if (date.matches(
-                    "\\d{2}\\.\\d{2}\\.\\d{2}"
-            )) {
+            if (
+                    date.matches(
+                            "\\d{2}\\.\\d{2}\\.\\d{2}"
+                    )
+            ) {
 
                 return LocalDate.parse(
                         date,
@@ -152,9 +242,11 @@ public class ReceiptService {
                 );
             }
 
-            if (date.matches(
-                    "\\d{2}\\.\\d{2}\\.\\d{4}"
-            )) {
+            if (
+                    date.matches(
+                            "\\d{2}\\.\\d{2}\\.\\d{4}"
+                    )
+            ) {
 
                 return LocalDate.parse(
                         date,
