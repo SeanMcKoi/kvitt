@@ -9,14 +9,17 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+// EARLY CONCEPT STAGE!
+// Her må vi fikse OCR-feilene og OCR-garbage.
+
 @Component
 public class ReceiptParser {
 
     /*
      * Date formats:
      *
-     * 13.03.24 13:56
-     * 13.03.2024 13:56
+     * 13.03.26 13:56
+     * 13.03.2026 13:56
      */
     private static final Pattern DATE_PATTERN =
             Pattern.compile(
@@ -44,25 +47,24 @@ public class ReceiptParser {
                     "^(.+?)\\s+\\d{1,2}\\s*%\\s*(\\d{1,4})\\s*[,\\.]\\s*(\\d{2}).*$"
             );
 
-    /*
-     * Price pattern used for totals.
-     */
+
+     // Price pattern used for totals.
+
     private static final Pattern PRICE_PATTERN =
             Pattern.compile(
                     "(\\d{1,4})\\s*[,\\.]\\s*(\\d{2})"
             );
 
-    /*
-     * VAT percentage.
-     */
+
+     // VAT percentage.
+
     private static final Pattern VAT_PATTERN =
             Pattern.compile(
                     "(?i)\\b\\d{1,2}\\s*%"
             );
 
-    /*
-     * Lines that clearly aren't products.
-     */
+    // Lines that clearly aren't products.
+
     private static final List<String> IGNORED_LINES = List.of(
             "Salgskvittering",
             "Salaskvittering",
@@ -139,9 +141,9 @@ public class ReceiptParser {
 
             line = line.substring(kiwiIndex);
 
-            /*
-             * Remove obvious OCR garbage after merchant.
-             */
+
+            // Remove obvious OCR garbage after merchant.
+
             line = line.replaceAll(
                     "(?i)\\s+(aagaye|if|if\"|E|J|/).*$",
                     ""
@@ -163,9 +165,9 @@ public class ReceiptParser {
         return null;
     }
 
-    /**
-     * Extract receipt date.
-     */
+
+     // Extract receipt date.
+
     private String extractDate(String text) {
 
         Matcher matcher = DATE_PATTERN.matcher(text);
@@ -286,9 +288,7 @@ public class ReceiptParser {
                 continue;
             }
 
-            /*
-             * Ignore metadata first.
-             */
+            //Ignore metadata first.
             if (containsMetadata(line)
                     || isIgnoredLine(line)) {
                 continue;
@@ -323,20 +323,15 @@ public class ReceiptParser {
                     matcher.group(3)
             );
 
-            /*
-             * Remove VAT just in case it somehow ended
-             * up in the product name.
-             */
+            // Remove VAT just in case it somehow ended up in the product name.
             productName = removeVat(productName);
 
-            /*
-             * Clean OCR garbage.
-             */
+
+             // Clean OCR garbage.
             productName = cleanProductName(productName);
 
-            /*
-             * Validate final product name.
-             */
+
+             // Validate final product name.
             if (!isValidProductName(productName)) {
                 continue;
             }
@@ -394,9 +389,8 @@ public class ReceiptParser {
         );
     }
 
-    /**
-     * Remove VAT percentage from product name.
-     */
+    // Remove MOMS percentage from product name.
+
     private String removeVat(String name) {
 
         return VAT_PATTERN
@@ -405,9 +399,7 @@ public class ReceiptParser {
                 .trim();
     }
 
-    /**
-     * Clean OCR artifacts from product names.
-     */
+    // Clean OCR artifacts from product names.
     private String cleanProductName(String name) {
 
         String cleaned = name;
@@ -420,17 +412,15 @@ public class ReceiptParser {
                 ""
         );
 
-        /*
-         * Replace OCR separators.
-         */
+        // Replace OCR separators.
+
         cleaned = cleaned.replaceAll(
                 "[—–|_]+",
                 " "
         );
 
-        /*
-         * Remove strange OCR punctuation.
-         */
+        // Remove strange OCR punctuation.
+
         cleaned = cleaned.replaceAll(
                 "[{}\\[\\]<>~`^]+",
                 " "
@@ -448,33 +438,25 @@ public class ReceiptParser {
                 ""
         );
 
-        /*
-         * Remove isolated OCR tokens at the beginning.
-         */
+        // Remove isolated OCR tokens at the beginning.
         cleaned = cleaned.replaceFirst(
                 "^(?:[A-ZÅÆØ]{1,2}\\s+)+(?=[A-ZÅÆØ])",
                 ""
         );
 
-        /*
-         * Normalize whitespace.
-         */
+        // Normalize whitespace.
         cleaned = cleaned.replaceAll(
                 "\\s{2,}",
                 " "
         );
 
-        /*
-         * Remove punctuation at beginning.
-         */
+        // Remove punctuation at beginning.
         cleaned = cleaned.replaceAll(
                 "^[^\\p{L}\\p{N}]+",
                 ""
         );
 
-        /*
-         * Remove punctuation at end.
-         */
+        // Remove punctuation at end.
         cleaned = cleaned.replaceAll(
                 "[^\\p{L}\\p{N}]+$",
                 ""
@@ -483,9 +465,7 @@ public class ReceiptParser {
         return cleaned.trim();
     }
 
-    /**
-     * Determine whether a line contains metadata.
-     */
+    // Determine whether a line contains metadata.
     private boolean containsMetadata(String line) {
 
         String upper = line.toUpperCase();
@@ -501,9 +481,7 @@ public class ReceiptParser {
                 || upper.contains("MVA");
     }
 
-    /**
-     * Determine whether a line should be ignored.
-     */
+    // Determine whether a line should be ignored.
     private boolean isIgnoredLine(String line) {
 
         for (String ignored : IGNORED_LINES) {
@@ -518,25 +496,19 @@ public class ReceiptParser {
         return false;
     }
 
-    /**
-     * Basic product-name validation.
-     */
+    // Basic product-name validation.
     private boolean isValidProductName(String name) {
 
         if (name == null || name.length() < 3) {
             return false;
         }
 
-        /*
-         * Must contain at least one letter.
-         */
+        // Must contain at least one letter.
         if (!name.matches(".*\\p{L}.*")) {
             return false;
         }
 
-        /*
-         * At least three letters.
-         */
+        // At least three letters.
         long letters = name.chars()
                 .filter(Character::isLetter)
                 .count();
@@ -545,9 +517,7 @@ public class ReceiptParser {
             return false;
         }
 
-        /*
-         * Reject obvious metadata.
-         */
+        // Reject obvious metadata.
         String upper = name.toUpperCase();
 
         return !upper.equals("BANK")
@@ -555,9 +525,7 @@ public class ReceiptParser {
                 && !upper.contains("VARER");
     }
 
-    /**
-     * General OCR line cleanup.
-     */
+    // General OCR line cleanup.
     private String cleanLine(String line) {
 
         return line

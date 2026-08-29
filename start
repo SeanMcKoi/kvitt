@@ -1,2 +1,24 @@
 #!/bin/bash
-(cd backend/Docker && docker compose down -v && docker compose up -d) && cd frontend && npm run dev
+
+if [ "$(basename "$(pwd)")" != "kvitt" ] || [ ! -d "backend" ] || [ ! -d "frontend" ]; then
+    echo "❌ Error: You must run this script from the 'kvitt' root directory."
+    exit 1
+fi
+
+PROJECT_ROOT=$(pwd)
+
+# AUTOMATIC CLEANUP TRAP: Kills the local frontend job when you press Ctrl+C
+trap 'echo -e "\n🛑 Stopping Local Frontend..."; kill $(jobs -p) 2>/dev/null; exit' INT TERM
+
+echo "=== 🐳 Starting Backend Infrastructure in Docker ==="
+cd "$PROJECT_ROOT/backend/Docker"
+docker compose up -d
+
+echo "=== ⚡ Starting Local Frontend (Vite) ==="
+cd "$PROJECT_ROOT/frontend"
+npm run dev &
+
+echo "=== 📜 Attaching to Spring Boot Logs (Ctrl+C to detach) ==="
+cd "$PROJECT_ROOT/backend/Docker"
+# Points exactly to your 'backend' service name
+docker compose logs -f backend
