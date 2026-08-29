@@ -13,7 +13,10 @@ Run this command to clear database volumes, boot up the Docker container network
 ```bash
 ./start
 ```
-* **Frontend UI:** [http://localhost:5173](http://localhost:5173) (Log in with any email to begin saving receipts).
+* **Frontend UI:** [http://localhost:5173](http://localhost:5173) 
+  * Log in with demo user, or sign up with any email to begin saving receipts
+  * email: ***demo@user.com***
+  * password: ***password123***
 * **Backend API Docs:** [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
 ### 2. Stop Everything
