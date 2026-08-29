@@ -43,6 +43,8 @@ export default function App() {
 
     const [storeName, setStoreName] = useState("");
     const [totalAmount, setTotalAmount] = useState("");
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
 
     /*
      * Fetch receipts when a user logs in
@@ -219,9 +221,81 @@ export default function App() {
     };
 
     /*
-     * Upload / create receipt
+     * Handle file selection
      */
-    const handleUpload = async (e: React.FormEvent) => {
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files[0]) {
+            setSelectedFile(e.target.files[0]);
+        }
+    };
+
+    /*
+     * Upload receipt image with OCR
+     */
+    const handleImageUpload = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (!user || !token || !selectedFile) {
+            alert("Please select an image file.");
+            return;
+        }
+
+        setIsUploading(true);
+
+        try {
+            const formData = new FormData();
+            formData.append("image", selectedFile);
+            formData.append("userId", user.id.toString());
+
+            const res = await fetch("http://localhost:8080/api/receipts/ocr", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+                body: formData,
+            });
+
+            if (!res.ok) {
+                const errorText = await res.text();
+                console.error("OCR upload error:", errorText);
+                throw new Error(
+                    `Failed to process receipt: ${res.status} ${errorText}`
+                );
+            }
+
+            const newReceipt: Receipt = await res.json();
+
+            setReceipts((currentReceipts) => [
+                ...currentReceipts,
+                newReceipt,
+            ]);
+
+            setSelectedFile(null);
+
+            // Reset the file input
+            const fileInput = document.getElementById("file-input") as HTMLInputElement;
+            if (fileInput) {
+                fileInput.value = "";
+            }
+
+            alert("Receipt processed successfully!");
+        } catch (err) {
+            console.error("Image upload error:", err);
+
+            if (err instanceof Error) {
+                alert(err.message);
+            } else {
+                alert("Failed to upload receipt image.");
+            }
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    /*
+     * Manual receipt entry
+     */
+    const handleManualEntry = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!user || !token) return;
@@ -265,12 +339,12 @@ export default function App() {
             setStoreName("");
             setTotalAmount("");
         } catch (err) {
-            console.error("Upload error:", err);
+            console.error("Manual entry error:", err);
 
             if (err instanceof Error) {
                 alert(err.message);
             } else {
-                alert("Failed to upload receipt.");
+                alert("Failed to create receipt.");
             }
         }
     };
@@ -401,30 +475,61 @@ export default function App() {
 
             <hr />
 
-            <h2>Add New Receipt</h2>
+            <h2>Add Receipt</h2>
 
-            <form onSubmit={handleUpload}>
-                <input
-                    type="text"
-                    placeholder="Store Name (e.g. KIWI)"
-                    value={storeName}
-                    required
-                    onChange={(e) => setStoreName(e.target.value)}
-                />
+            {/* Upload Receipt Image */}
+            <div style={{ marginBottom: "30px" }}>
+                <h3>📷 Upload Receipt Image</h3>
+                <form onSubmit={handleImageUpload}>
+                    <input
+                        id="file-input"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileChange}
+                        disabled={isUploading}
+                    />
+                    <button
+                        type="submit"
+                        disabled={!selectedFile || isUploading}
+                    >
+                        {isUploading ? "Processing..." : "Upload & Process"}
+                    </button>
+                </form>
+                {selectedFile && (
+                    <p style={{ fontSize: "14px", color: "#666" }}>
+                        Selected: {selectedFile.name}
+                    </p>
+                )}
+            </div>
 
-                <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Total Amount"
-                    value={totalAmount}
-                    required
-                    onChange={(e) => setTotalAmount(e.target.value)}
-                />
+            {/* Manual Entry */}
+            <div style={{ marginBottom: "30px" }}>
+                <h3>✏️ Or Enter Manually</h3>
+                <form onSubmit={handleManualEntry}>
+                    <input
+                        type="text"
+                        placeholder="Store Name (e.g. KIWI)"
+                        value={storeName}
+                        required
+                        onChange={(e) => setStoreName(e.target.value)}
+                    />
 
-                <button type="submit">
-                    Save Receipt
-                </button>
-            </form>
+                    <input
+                        type="number"
+                        step="0.01"
+                        placeholder="Total Amount"
+                        value={totalAmount}
+                        required
+                        onChange={(e) => setTotalAmount(e.target.value)}
+                    />
+
+                    <button type="submit">
+                        Save Receipt
+                    </button>
+                </form>
+            </div>
+
+            <hr />
 
             <h2>Your Receipts</h2>
 
