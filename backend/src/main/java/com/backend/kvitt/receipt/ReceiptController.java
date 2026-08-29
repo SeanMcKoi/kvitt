@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.time.LocalDate;
 import java.util.List;
 
 @CrossOrigin(origins = "http://localhost:5173")
@@ -48,20 +47,21 @@ public class ReceiptController {
     @PostMapping
     public Receipt createReceipt(
             @RequestBody CreateReceiptRequest request,
-            @AuthenticationPrincipal UserDetails userDetails  // Get logged-in user
+            @AuthenticationPrincipal UserDetails userDetails
     ) {
 
-        User user = userRepository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository
+                .findByEmail(userDetails.getUsername())
+                .orElseThrow(() ->
+                        new RuntimeException(
+                                "User not found"
+                        )
+                );
 
-        Receipt receipt = new Receipt();
-        receipt.setStoreName(request.storeName());
-        receipt.setReceiptDate(request.receiptDate() != null ?
-                LocalDate.parse(request.receiptDate()) : LocalDate.now());
-        receipt.setTotalAmount(request.totalAmount());
-        receipt.setUser(user);
-
-        return receiptService.saveReceipt(receipt);
+        return receiptService.createManualReceipt(
+                request,
+                user
+        );
     }
 
     @PostMapping(
@@ -77,7 +77,6 @@ public class ReceiptController {
             Long userId
     ) throws IOException, TesseractException {
 
-
         OcrResponse ocrResponse =
                 ocrService.extractText(image);
 
@@ -90,10 +89,10 @@ public class ReceiptController {
                                 )
                         );
 
-
         return receiptService.saveFromOcr(
                 ocrResponse,
                 user
         );
     }
 }
+
