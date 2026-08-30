@@ -14,22 +14,22 @@ export async function getReceipts(
 ): Promise<Receipt[]> {
     const response = await fetch(
         `${API_URL}/users/${userId}/receipts`,
-{
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-}
-);
-
-if (!response.ok) {
-    const errorText = await response.text();
-
-    throw new Error(
-        `Failed to fetch receipts: ${response.status} ${errorText}`
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
     );
-}
 
-return response.json();
+    if (!response.ok) {
+        const errorText = await response.text();
+
+        throw new Error(
+            `Failed to fetch receipts: ${response.status} ${errorText}`
+        );
+    }
+
+    return response.json();
 }
 
 export async function uploadReceipt(
@@ -40,7 +40,10 @@ export async function uploadReceipt(
     const formData = new FormData();
 
     formData.append("image", file);
-    formData.append("userId", userId.toString());
+    formData.append(
+        "userId",
+        userId.toString()
+    );
 
     const response = await fetch(
         `${API_URL}/receipts/ocr`,
@@ -98,4 +101,27 @@ export async function createReceipt(
     }
 
     return response.json();
+}
+
+export async function deleteReceipt(
+    receiptId: number,
+    token: string
+): Promise<void> {
+    const response = await fetch(
+        `${API_URL}/receipts/${receiptId}`,
+        {
+            method: "DELETE",
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
+    );
+
+    if (!response.ok) {
+        const errorText = await response.text();
+
+        throw new Error(
+            `Failed to delete receipt: ${response.status} ${errorText}`
+        );
+    }
 }

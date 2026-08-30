@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import {
     getReceipts,
+    deleteReceipt,
 } from "../services/receiptService";
 
 import type { User } from "../types/auth";
@@ -49,9 +50,38 @@ export default function ReceiptsPage({
         fetchReceipts();
     }, [user.id, token]);
 
+    const handleDeleteReceipt = async (
+        receiptId: number
+    ) => {
+        try {
+            await deleteReceipt(
+                receiptId,
+                token
+            );
+
+            setReceipts(
+                (currentReceipts) =>
+                    currentReceipts.filter(
+                        (receipt) =>
+                            receipt.id !==
+                            receiptId
+                    )
+            );
+        } catch (error) {
+            console.error(
+                "Error deleting receipt:",
+                error
+            );
+
+            alert(
+                "Could not delete the receipt. Please try again."
+            );
+        }
+    };
+
     return (
-        <main className="min-h-screen bg-gray-50">
-            <div className="mx-auto max-w-6xl px-6 py-8">
+        <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
+            <div>
                 <h1 className="mb-6 text-3xl font-bold tracking-tight text-gray-900">
                     Your Receipts
                 </h1>
@@ -65,6 +95,9 @@ export default function ReceiptsPage({
                 ) : (
                     <ReceiptList
                         receipts={receipts}
+                        onDelete={
+                            handleDeleteReceipt
+                        }
                     />
                 )}
             </div>

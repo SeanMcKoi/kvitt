@@ -6,10 +6,12 @@ import ReceiptCard from "./ReceiptCard";
 
 interface ReceiptListProps {
     receipts: Receipt[];
+    onDelete: (receiptId: number) => void;
 }
 
 export default function ReceiptList({
                                         receipts,
+                                        onDelete,
                                     }: ReceiptListProps) {
     const [
         selectedReceiptId,
@@ -52,6 +54,7 @@ export default function ReceiptList({
                             receipt.id
                         )
                     }
+                    onDelete={onDelete}
                 />
             ))}
         </div>

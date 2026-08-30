@@ -4,6 +4,8 @@ import com.backend.kvitt.ocr.OcrResponse;
 import com.backend.kvitt.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,6 +39,7 @@ public class ReceiptService {
                         )
                 );
     }
+
 
     @Transactional
     public Receipt createManualReceipt(
@@ -76,9 +79,6 @@ public class ReceiptService {
 
         receipt.setUser(user);
 
-        /*
-         * Add manual line items
-         */
         if (request.items() != null) {
 
             for (
@@ -111,12 +111,6 @@ public class ReceiptService {
                         itemRequest.price()
                 );
 
-                /*
-                 * This sets both sides of the relationship:
-                 *
-                 * receipt.items -> item
-                 * item.receipt  -> receipt
-                 */
                 receipt.addItem(item);
             }
         }
@@ -127,6 +121,41 @@ public class ReceiptService {
         receiptRepository.flush();
 
         return saved;
+    }
+
+    @Transactional
+    public void deleteReceipt(
+            Long receiptId,
+            User user
+    ) {
+        if (receiptId == null) {
+            throw new IllegalArgumentException(
+                    "Receipt ID cannot be null"
+            );
+        }
+
+        if (user == null) {
+            throw new IllegalArgumentException(
+                    "User cannot be null"
+            );
+        }
+
+        Receipt receipt = receiptRepository.findById(receiptId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Receipt not found"
+                        )
+                );
+
+        if (!receipt.getUser().getId().equals(user.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot delete this receipt"
+            );
+        }
+
+        receiptRepository.delete(receipt);
     }
 
     @Transactional

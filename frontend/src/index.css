@@ -11,10 +11,11 @@
             sans-serif;
 
     color: #111827;
-    background: #f8fafc;
+    background: #f3f0ff;
 
     font-synthesis: none;
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -25,13 +26,14 @@
 
 html {
     min-height: 100%;
+    background: #f3f0ff;
 }
 
 body {
     min-width: 320px;
     min-height: 100vh;
     margin: 0;
-    background: #f8fafc;
+    background: #f3f0ff;
 }
 
 button,

@@ -4,6 +4,7 @@ interface ReceiptCardProps {
     receipt: Receipt;
     isSelected: boolean;
     onClick: () => void;
+    onDelete: (receiptId: number) => void;
 }
 
 function formatDate(
@@ -23,9 +24,10 @@ export default function ReceiptCard({
                                         receipt,
                                         isSelected,
                                         onClick,
+                                        onDelete,
                                     }: ReceiptCardProps) {
     return (
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
             <button
                 type="button"
                 onClick={onClick}
@@ -62,23 +64,17 @@ export default function ReceiptCard({
                             {receipt.items.map(
                                 (item) => (
                                     <li
-                                        key={
-                                            item.id
-                                        }
+                                        key={item.id}
                                         className="flex justify-between text-sm text-gray-600"
                                     >
                                         <span>
                                             <strong className="text-gray-900">
-                                                {
-                                                    item.name
-                                                }
+                                                {item.name}
                                             </strong>
 
                                             {" × "}
 
-                                            {
-                                                item.quantity
-                                            }
+                                            {item.quantity}
                                         </span>
 
                                         <span>
@@ -115,6 +111,29 @@ export default function ReceiptCard({
                                 </div>
                             </div>
                         )}
+
+                    <div className="mt-5 flex justify-end border-t border-gray-100 pt-4">
+                        <button
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
+
+                                const confirmed =
+                                    window.confirm(
+                                        `Are you sure you want to delete the receipt from ${receipt.storeName}?`
+                                    );
+
+                                if (confirmed) {
+                                    onDelete(
+                                        receipt.id
+                                    );
+                                }
+                            }}
+                            className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100"
+                        >
+                            Delete receipt
+                        </button>
+                    </div>
                 </div>
             )}
         </div>

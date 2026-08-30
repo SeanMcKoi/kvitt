@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import {
     getReceipts,
+    deleteReceipt,
 } from "../services/receiptService";
 
 import type { User } from "../types/auth";
@@ -67,14 +68,42 @@ export default function DashboardPage({
         );
     };
 
+    const handleDeleteReceipt = async (
+        receiptId: number
+    ) => {
+        try {
+            await deleteReceipt(
+                receiptId,
+                token
+            );
+
+            setReceipts(
+                (currentReceipts) =>
+                    currentReceipts.filter(
+                        (receipt) =>
+                            receipt.id !==
+                            receiptId
+                    )
+            );
+        } catch (error) {
+            console.error(
+                "Error deleting receipt:",
+                error
+            );
+
+            alert(
+                "Could not delete the receipt. Please try again."
+            );
+        }
+    };
+
     const handleLogout = () => {
         onLogout();
         navigate("/login");
     };
 
     return (
-        <main className="min-h-screen bg-gray-50">
-            <div className="mx-auto max-w-6xl px-6 py-8">
+        <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
                 <header className="mb-8 flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-bold tracking-tight text-gray-900">
@@ -88,6 +117,7 @@ export default function DashboardPage({
                     </div>
 
                     <button
+                        type="button"
                         onClick={handleLogout}
                         className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
                     >
@@ -123,19 +153,20 @@ export default function DashboardPage({
                         </h2>
 
                         <button
+                            type="button"
                             onClick={() =>
                                 navigate(
                                     "/receipts"
                                 )
                             }
-                            className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+                            className="text-sm font-medium text-indigo-600 transition hover:text-indigo-700"
                         >
                             View all
                         </button>
                     </div>
 
                     {isLoading ? (
-                        <div className="rounded-xl bg-white p-8 text-center shadow-sm">
+                        <div className="rounded-xl bg-gray-50 p-8 text-center">
                             <p className="text-gray-500">
                                 Loading receipts...
                             </p>
@@ -143,10 +174,12 @@ export default function DashboardPage({
                     ) : (
                         <ReceiptList
                             receipts={receipts}
+                            onDelete={
+                                handleDeleteReceipt
+                            }
                         />
                     )}
                 </section>
-            </div>
         </main>
     );
 }
