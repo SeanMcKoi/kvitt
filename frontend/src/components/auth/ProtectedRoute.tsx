@@ -4,16 +4,13 @@ import {
     useLocation,
 } from "react-router-dom";
 
-interface ProtectedRouteProps {
-    isAuthenticated: boolean;
-}
+import { getStoredToken } from "../../services/authService";
 
-export default function ProtectedRoute({
-                                           isAuthenticated,
-                                       }: ProtectedRouteProps) {
+export default function ProtectedRoute() {
     const location = useLocation();
+    const token = getStoredToken();
 
-    if (!isAuthenticated) {
+    if (!token) {
         return (
             <Navigate
                 to="/login"
