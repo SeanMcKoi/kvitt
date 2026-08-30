@@ -1,6 +1,6 @@
 # 🧾 Kvitt — Receipt Management Application
 
-A full-stack application based on microservices with a Java Spring Boot backend, a PostgreSQL database, and a Vite-powered React frontend.
+A full-stack application based on microservices with a Java Spring Boot backend, a PostgreSQL database, and a Vite-powered TS React frontend.
 
 ---
 
