@@ -1,6 +1,7 @@
 # 🧾 Kvitt — Receipt Management Application
 
-A full-stack application based on microservices.
+### A full-stack application based on microservices.
+
 Stack:
 * Java Spring Boot backend
 * PostgreSQL database
