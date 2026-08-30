@@ -1,4 +1,6 @@
-# 🧾 Kvitt — Receipt Management Application
+<img src="frontend/public/logo.png" width="80" valign="middle">
+
+# Kvitt — Receipt Management Application
 
 ### A full-stack application based on microservices.
 
