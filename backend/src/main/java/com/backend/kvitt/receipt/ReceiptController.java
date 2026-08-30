@@ -5,10 +5,12 @@ import com.backend.kvitt.ocr.OcrService;
 import com.backend.kvitt.user.User;
 import com.backend.kvitt.user.UserRepository;
 import net.sourceforge.tess4j.TesseractException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
@@ -91,6 +93,28 @@ public class ReceiptController {
 
         return receiptService.saveFromOcr(
                 ocrResponse,
+                user
+        );
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteReceipt(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+
+        User user = userRepository
+                .findByEmail(userDetails.getUsername())
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.UNAUTHORIZED,
+                                "User not found"
+                        )
+                );
+
+        receiptService.deleteReceipt(
+                id,
                 user
         );
     }
