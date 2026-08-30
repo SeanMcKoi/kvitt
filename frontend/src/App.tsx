@@ -9,6 +9,12 @@ import {
 
 import type { User } from "./types/auth";
 
+import {
+    getStoredToken,
+    getStoredUser,
+    logout,
+} from "./services/authService";
+
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import ReceiptsPage from "./pages/ReceiptsPage";
@@ -19,11 +25,13 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 import AppLayout from "./layouts/AppLayout";
 
 export default function App() {
-    const [user, setUser] =
-        useState<User | null>(null);
+    const [user, setUser] = useState<User | null>(
+        getStoredUser()
+    );
 
-    const [token, setToken] =
-        useState<string | null>(null);
+    const [token, setToken] = useState<string | null>(
+        getStoredToken()
+    );
 
     const isAuthenticated =
         user !== null && token !== null;
@@ -39,6 +47,7 @@ export default function App() {
     const handleLogout = () => {
         setUser(null);
         setToken(null);
+        logout();
     };
 
     return (
@@ -65,17 +74,7 @@ export default function App() {
 
                 {/* Protected routes */}
 
-                <Route
-                    element={
-                        <ProtectedRoute
-                            isAuthenticated={
-                                isAuthenticated
-                            }
-                        />
-                    }
-                >
-                    {/* Shared layout */}
-
+                <Route element={<ProtectedRoute />}>
                     <Route
                         element={
                             user ? (
@@ -88,8 +87,6 @@ export default function App() {
                             ) : null
                         }
                     >
-                        {/* Dashboard */}
-
                         <Route
                             path="/dashboard"
                             element={
@@ -105,8 +102,6 @@ export default function App() {
                             }
                         />
 
-                        {/* Receipts */}
-
                         <Route
                             path="/receipts"
                             element={
@@ -119,16 +114,12 @@ export default function App() {
                             }
                         />
 
-                        {/* Analytics */}
-
                         <Route
                             path="/analytics"
                             element={
                                 <AnalyticsPage />
                             }
                         />
-
-                        {/* Budget */}
 
                         <Route
                             path="/budget"

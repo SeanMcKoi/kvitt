@@ -1,6 +1,9 @@
-import type { LoginResponse } from "../types/auth";
+import type { LoginResponse, User } from "../types/auth";
 
 const API_URL = "http://localhost:8080/api";
+
+const TOKEN_KEY = "kvitt_token";
+const USER_KEY = "kvitt_user";
 
 export async function login(
     email: string,
@@ -29,7 +32,19 @@ export async function login(
         );
     }
 
-    return response.json();
+    const data: LoginResponse = await response.json();
+
+    // Create User object from backend response
+    const user: User = {
+        id: data.id,
+        email: data.email,
+    };
+
+    // Persist authentication
+    localStorage.setItem(TOKEN_KEY, data.token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+
+    return data;
 }
 
 export async function register(
@@ -60,4 +75,27 @@ export async function register(
             `Registration failed: ${response.status} ${errorText}`
         );
     }
+}
+
+export function getStoredToken(): string | null {
+    return localStorage.getItem(TOKEN_KEY);
+}
+
+export function getStoredUser(): User | null {
+    const storedUser = localStorage.getItem(USER_KEY);
+
+    if (!storedUser) {
+        return null;
+    }
+
+    try {
+        return JSON.parse(storedUser) as User;
+    } catch {
+        return null;
+    }
+}
+
+export function logout() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
 }

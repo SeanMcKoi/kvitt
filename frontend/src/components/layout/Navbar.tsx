@@ -42,8 +42,14 @@ export default function Navbar({
             <button
                 type="button"
                 onClick={() => navigate("/dashboard")}
-                className="w-auto bg-transparent p-0 text-left hover:bg-transparent"
+                className="flex items-center w-auto bg-transparent p-0 text-left hover:bg-transparent"
             >
+                {/* Visual Anchor for Logo */}
+                <img
+                    src="/logo.png"
+                    alt="Kvitt Logo"
+                    className="h-8 w-8 object-contain"
+                />
                 <span className="text-2xl font-bold tracking-tight text-slate-900">
                     Kvitt
                 </span>
