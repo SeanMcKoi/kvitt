@@ -1,15 +1,59 @@
-<img src="frontend/public/logo.png" width="80" valign="middle">
+<img alt=logo src="frontend/public/logo.png" width="80" valign="middle">
 
 # Kvitt — Receipt Management Application
 
 ### A full-stack application based on microservices.
 
-Stack:
-* Java Spring Boot backend
-* PostgreSQL database
-* TypeScript with React framework
-* Tesseract OCR
+## Technology Stack
 
+Kvitt is split into a React frontend and a Spring Boot backend, with PostgreSQL as the database.
+
+### Frontend
+
+* React + TypeScript – UI and application logic
+* Vite – Development server and build tool
+* Tailwind CSS – Styling and responsive layouts
+* React Router – Client-side navigation
+* Fetch API – Communication with the backend REST API
+
+### Backend
+
+* Java 21 + Spring Boot – REST API and business logic
+* Spring Security + JWT – Authentication and authorization
+* Spring Data JPA / Hibernate – Database access and entity mapping
+* Tess4J / Tesseract – Receipt OCR processing
+* Maven – Build and dependency management
+
+### Database
+
+* PostgreSQL – Stores users, receipts, and receipt items
+* Flyway – Database schema migrations
+* HikariCP – Database connection pooling
+
+### Data Flow
+```
+React
+↓
+REST API
+↓
+Spring Boot
+↓
+JPA / Hibernate
+↓
+PostgreSQL
+```
+**For receipt uploads:**
+```
+React
+↓
+Spring Boot
+↓
+Tesseract OCR
+↓
+Receipt Data
+↓
+PostgreSQL
+```
 ---
 
 ## 🚀 Quick Start (Recommended)
