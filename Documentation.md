@@ -1,4 +1,20 @@
 # KvittDocs
+## Table of Contents
+* [1. Overview](#1-overview)
+* [2. High-Level Architecture](#2-high-level-architecture)
+    * [2.1 Architectural style](#21-architectural-style)
+* [3. Technology Stack](#3-technology-stack)
+* [4. Backend Architecture](#4-backend-architecture)
+    * [4.1 Controllers](#41-controllers)
+    * [4.2 Services](#42-services)
+* [5. Persistence Architecture](#5-persistence-architecture)
+* [6. Database Model](#6-database-model)
+    * [6.1 Users](#61-users)
+    * [6.2 Receipts](#62-receipts)
+    * [6.3 Receipt Items](#63-receipt-items)
+* [7. Why Receipt Items Are Separate](#7-why-receipt-items-are-separate)
+* [8. Authentication Architecture](#8-authentication-architecture)
+
 
 ## 1. Overview
 
@@ -82,7 +98,7 @@ Receipt + ReceiptItems
 PostgreSQL
 ```
 
-### Architectural style
+### 2.1 Architectural style
 
 Kvitt currently follows a **layered monolithic architecture**.
 
