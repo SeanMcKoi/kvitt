@@ -56,6 +56,10 @@ PostgreSQL
 ```
 ---
 
+## 📚 Documentation
+
+For in-depth architectural details, setup guides, and development guidelines, refer to the **[Documentation](Documentation.md)**.
+
 ## 🚀 Quick Start (Recommended)
 
 Manage your entire application stack using the automated automation scripts from the project root directory (`kvitt/`).
