@@ -124,7 +124,12 @@ export default function App() {
                         <Route
                             path="/budget"
                             element={
-                                <BudgetPage />
+                                user && token ? (
+                                    <BudgetPage
+                                        user={user}
+                                        token={token}
+                                    />
+                                ) : null
                             }
                         />
                     </Route>
