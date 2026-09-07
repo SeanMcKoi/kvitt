@@ -4,7 +4,7 @@ FROM maven:3.9.6-eclipse-temurin-21 AS build
 WORKDIR /app
 
 COPY pom.xml .
-COPY src ./src
+COPY kvitt-monolith/src ./src
 
 RUN mvn clean package -DskipTests
 
@@ -20,10 +20,10 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # Copy OCR language models
-COPY src/main/resources/tessdata/eng.traineddata \
+COPY kvitt-monolith/src/main/resources/tessdata/eng.traineddata \
      /usr/share/tesseract-ocr/5/tessdata/eng.traineddata
 
-COPY src/main/resources/tessdata/nor.traineddata \
+COPY kvitt-monolith/src/main/resources/tessdata/nor.traineddata \
      /usr/share/tesseract-ocr/5/tessdata/nor.traineddata
 
 WORKDIR /app
