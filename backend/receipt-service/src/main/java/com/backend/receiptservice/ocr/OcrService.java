@@ -19,8 +19,8 @@ public class OcrService {
     private final ReceiptParser receiptParser;
 
     public OcrService(
-            @Value("${kvitt.ocr.tessdata-path}") String tessdataPath,
-            @Value("${kvitt.ocr.language}") String language,
+            @Value("${kvitt.ocr.tessdata-path:./tessdata}") String tessdataPath,
+            @Value("${kvitt.ocr.language:nor}") String language,
             ReceiptParser receiptParser
     ) {
         this.tessdataPath = tessdataPath;
