@@ -27,6 +27,9 @@ public class Receipt {
     @Column(name = "store_name")
     private String storeName;
 
+    @Column(name = "location")
+    private String location;
+
     @Column(name = "receipt_date")
     private LocalDate receiptDate;
 
@@ -34,10 +37,15 @@ public class Receipt {
     private BigDecimal totalAmount;
 
     @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    private List<ReceiptItem> items = new java.util.ArrayList<>(); // Viktig at denne er instansiert!
+    private List<ReceiptItem> items = new java.util.ArrayList<>();
 
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @Setter
+    @Column(name = "is_verified")
+    private boolean isVerified = false; // Blir true hvis varesum matcher kvitteringstotalen
+
 }

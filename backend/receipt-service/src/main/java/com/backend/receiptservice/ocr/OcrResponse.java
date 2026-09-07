@@ -5,6 +5,7 @@ import java.util.List;
 
 public record OcrResponse(
         String merchant,
+        String location,
         String date,
         Double total,
         List<ReceiptItem> items,

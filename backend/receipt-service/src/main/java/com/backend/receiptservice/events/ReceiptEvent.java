@@ -17,8 +17,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ReceiptEvent {
-    private String eventId;      // For Idempotency on consumers
-    private String eventType;    // "ReceiptCreated", "ReceiptUpdated", "ReceiptDeleted"
+    private String eventId;
+    private String eventType;
     private LocalDateTime occurredAt;
 
     // Payload details required by Budget and Analytics services

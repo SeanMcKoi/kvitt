@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@Profile("!kafka") // Activates when the "kafka" profile is NOT active
+@Profile("!kafka")
 public class MockEventProducer implements EventSender {
     @Override
     public void publishReceiptCreated(Receipt receipt) {

@@ -3,6 +3,8 @@ package com.backend.receiptservice.ocr;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,18 +16,25 @@ import java.io.IOException;
 @Service
 public class OcrService {
 
-    private final String tessdataPath;
+    private final String resolvedTessdataPath;
     private final String language;
     private final ReceiptParser receiptParser;
 
     public OcrService(
-            @Value("${kvitt.ocr.tessdata-path:./tessdata}") String tessdataPath,
+            @Value("${kvitt.ocr.tessdata-path:classpath:tessdata}") String tessdataPath,
             @Value("${kvitt.ocr.language:nor}") String language,
-            ReceiptParser receiptParser
+            ReceiptParser receiptParser,
+            ResourceLoader resourceLoader
     ) {
-        this.tessdataPath = tessdataPath;
         this.language = language;
         this.receiptParser = receiptParser;
+
+        try {
+            Resource resource = resourceLoader.getResource(tessdataPath);
+            this.resolvedTessdataPath = resource.getFile().getAbsolutePath();
+        } catch (IOException e) {
+            throw new IllegalStateException("Klarte ikke å lokalisere tessdata i resources-mappen!", e);
+        }
     }
 
     public OcrResponse extractText(MultipartFile file) throws IOException, TesseractException {
@@ -36,10 +45,18 @@ public class OcrService {
 
         BufferedImage processed = preprocess(original);
         Tesseract tesseract = new Tesseract();
-        tesseract.setDatapath(tessdataPath);
+
+        tesseract.setDatapath(resolvedTessdataPath);
         tesseract.setLanguage(language);
 
+
         String rawText = tesseract.doOCR(processed);
+
+        // debug
+        System.out.println("========== OCR RAW TEXT ==========");
+        System.out.println(rawText);
+        System.out.println("========== END OCR RAW TEXT ==========");
+
         return receiptParser.parse(rawText);
     }
 

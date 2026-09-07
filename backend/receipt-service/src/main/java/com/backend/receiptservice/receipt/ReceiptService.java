@@ -22,16 +22,29 @@ public class ReceiptService {
     public Receipt createReceipt(Receipt receipt, Long userId) {
         receipt.setUserId(userId);
 
+        BigDecimal ocrTotalAmount = receipt.getTotalAmount() != null ? receipt.getTotalAmount() : BigDecimal.ZERO;
+
+        BigDecimal calculatedItemsTotal = BigDecimal.ZERO;
         if (receipt.getItems() != null && !receipt.getItems().isEmpty()) {
-            BigDecimal total = BigDecimal.ZERO;
             for (ReceiptItem item : receipt.getItems()) {
                 item.setReceipt(receipt);
                 BigDecimal itemQuantity = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ONE;
-                total = total.add(item.getPrice().multiply(itemQuantity));
+                calculatedItemsTotal = calculatedItemsTotal.add(item.getPrice().multiply(itemQuantity));
             }
-            receipt.setTotalAmount(total);
+        }
+
+        if (calculatedItemsTotal.compareTo(ocrTotalAmount) == 0 && ocrTotalAmount.compareTo(BigDecimal.ZERO) > 0) {
+            log.info("✅ CHECKSUM MATCH: Varesum ({}) matcher kvitteringstotalen ({}). Kvittering verifisert!",
+                    calculatedItemsTotal, ocrTotalAmount);
+            receipt.setVerified(true);
+            receipt.setTotalAmount(calculatedItemsTotal);
         } else {
-            receipt.setTotalAmount(BigDecimal.ZERO);
+            log.warn("⚠️ CHECKSUM MISMATCH: Varesummen er {}, men kvitteringens total sier {}. Markerers som uverifisert.",
+                    calculatedItemsTotal, ocrTotalAmount);
+            receipt.setVerified(false);
+
+
+            receipt.setTotalAmount(ocrTotalAmount.compareTo(BigDecimal.ZERO) > 0 ? ocrTotalAmount : calculatedItemsTotal);
         }
 
         Receipt savedReceipt = receiptRepository.save(receipt);
@@ -40,6 +53,7 @@ public class ReceiptService {
 
         return savedReceipt;
     }
+
 
 
     @Transactional(readOnly = true)

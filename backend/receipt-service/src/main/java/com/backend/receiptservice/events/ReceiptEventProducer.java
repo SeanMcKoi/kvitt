@@ -35,7 +35,6 @@ public class ReceiptEventProducer {
     }
 
     private void sendEvent(Long key, ReceiptEvent event) {
-        // Using receiptId as the Kafka partition key ensures sequential ordering per receipt
         kafkaTemplate.send(TOPIC, String.valueOf(key), event);
         log.info("Successfully published event '{}' with ID: {} to Kafka", event.getEventType(), event.getEventId());
     }
