@@ -13,13 +13,14 @@
     <groupId>com.backend</groupId>
     <artifactId>kvitt</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <packaging>pom</packaging> <!-- Crucial change -->
+    <packaging>pom</packaging>
     <name>kvitt</name>
     <description>kvitt-parent</description>
 
-    <!-- This block registers your subservices as you create them -->
     <modules>
         <module>kvitt-monolith</module>
+        <!-- Registrerer den nye mikrotjenesten din her -->
+        <module>receipt-service</module>
     </modules>
 
     <properties>
