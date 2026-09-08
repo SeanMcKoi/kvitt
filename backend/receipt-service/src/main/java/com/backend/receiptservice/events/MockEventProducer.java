@@ -9,13 +9,28 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("!kafka")
 public class MockEventProducer implements EventSender {
+
     @Override
     public void publishReceiptCreated(Receipt receipt) {
-        log.info("[LOCAL-MOCK] Event 'ReceiptCreated' triggered for receipt #{}", receipt.getId());
+        log.info(
+                "[LOCAL-MOCK] Event 'ReceiptCreated' triggered for receipt #{}",
+                receipt.getId()
+        );
+    }
+
+    @Override
+    public void publishReceiptUpdated(Receipt receipt) {
+        log.info(
+                "[LOCAL-MOCK] Event 'ReceiptUpdated' triggered for receipt #{}",
+                receipt.getId()
+        );
     }
 
     @Override
     public void publishReceiptDeleted(Long receiptId, Long userId) {
-        log.info("[LOCAL-MOCK] Event 'ReceiptDeleted' triggered for receipt #{}", receiptId);
+        log.info(
+                "[LOCAL-MOCK] Event 'ReceiptDeleted' triggered for receipt #{}",
+                receiptId
+        );
     }
 }

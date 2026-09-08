@@ -3,6 +3,7 @@ package com.backend.receiptservice.events;
 import com.backend.receiptservice.receipt.Receipt;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
@@ -12,17 +13,27 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
+@Profile("kafka")
 @RequiredArgsConstructor
-public class ReceiptEventProducer {
+public class ReceiptEventProducer implements EventSender {
 
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private static final String TOPIC = "receipt-events";
 
+    private final KafkaTemplate<String, Object> kafkaTemplate;
+
+    @Override
     public void publishReceiptCreated(Receipt receipt) {
         ReceiptEvent event = buildBaseEvent(receipt, "ReceiptCreated");
         sendEvent(receipt.getId(), event);
     }
 
+    @Override
+    public void publishReceiptUpdated(Receipt receipt) {
+        ReceiptEvent event = buildBaseEvent(receipt, "ReceiptUpdated");
+        sendEvent(receipt.getId(), event);
+    }
+
+    @Override
     public void publishReceiptDeleted(Long receiptId, Long userId) {
         ReceiptEvent event = ReceiptEvent.builder()
                 .eventId(UUID.randomUUID().toString())
@@ -31,18 +42,14 @@ public class ReceiptEventProducer {
                 .receiptId(receiptId)
                 .userId(userId)
                 .build();
+
         sendEvent(receiptId, event);
     }
 
-    private void sendEvent(Long key, ReceiptEvent event) {
-        kafkaTemplate.send(TOPIC, String.valueOf(key), event);
-        log.info("Successfully published event '{}' with ID: {} to Kafka", event.getEventType(), event.getEventId());
-    }
-
-    private ReceiptEvent buildBaseEvent(Receipt receipt, String type) {
+    private ReceiptEvent buildBaseEvent(Receipt receipt, String eventType) {
         return ReceiptEvent.builder()
                 .eventId(UUID.randomUUID().toString())
-                .eventType(type)
+                .eventType(eventType)
                 .occurredAt(LocalDateTime.now())
                 .receiptId(receipt.getId())
                 .userId(receipt.getUserId())
@@ -55,7 +62,34 @@ public class ReceiptEventProducer {
                                 item.getQuantity(),
                                 item.getPrice(),
                                 item.getCategory()
-                        )).collect(Collectors.toList()))
+                        ))
+                        .collect(Collectors.toList()))
                 .build();
+    }
+
+    private void sendEvent(Long key, ReceiptEvent event) {
+
+        kafkaTemplate
+                .send(TOPIC, String.valueOf(key), event)
+                .whenComplete((result, exception) -> {
+
+                    if (exception != null) {
+                        log.error(
+                                "Failed to publish event '{}' with ID: {}",
+                                event.getEventType(),
+                                event.getEventId(),
+                                exception
+                        );
+                        return;
+                    }
+
+                    log.info(
+                            "Published event '{}' with ID: {} to Kafka partition {} offset {}",
+                            event.getEventType(),
+                            event.getEventId(),
+                            result.getRecordMetadata().partition(),
+                            result.getRecordMetadata().offset()
+                    );
+                });
     }
 }

@@ -1,8 +1,8 @@
 package com.backend.receiptservice.receipt;
 
+import com.backend.receiptservice.events.EventSender;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,71 +16,219 @@ import java.util.NoSuchElementException;
 public class ReceiptService {
 
     private final ReceiptRepository receiptRepository;
-    private final com.backend.receiptservice.events.EventSender eventProducer;
+    private final EventSender eventSender;
 
     @Transactional
     public Receipt createReceipt(Receipt receipt, Long userId) {
+
         receipt.setUserId(userId);
 
-        BigDecimal ocrTotalAmount = receipt.getTotalAmount() != null ? receipt.getTotalAmount() : BigDecimal.ZERO;
+        attachItemsToReceipt(receipt);
 
-        BigDecimal calculatedItemsTotal = BigDecimal.ZERO;
-        if (receipt.getItems() != null && !receipt.getItems().isEmpty()) {
-            for (ReceiptItem item : receipt.getItems()) {
-                item.setReceipt(receipt);
-                BigDecimal itemQuantity = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ONE;
-                calculatedItemsTotal = calculatedItemsTotal.add(item.getPrice().multiply(itemQuantity));
-            }
-        }
+        calculateAndVerifyTotal(receipt);
 
-        if (calculatedItemsTotal.compareTo(ocrTotalAmount) == 0 && ocrTotalAmount.compareTo(BigDecimal.ZERO) > 0) {
-            log.info("✅ CHECKSUM MATCH: Varesum ({}) matcher kvitteringstotalen ({}). Kvittering verifisert!",
-                    calculatedItemsTotal, ocrTotalAmount);
-            receipt.setVerified(true);
-            receipt.setTotalAmount(calculatedItemsTotal);
-        } else {
-            log.warn("⚠️ CHECKSUM MISMATCH: Varesummen er {}, men kvitteringens total sier {}. Markerers som uverifisert.",
-                    calculatedItemsTotal, ocrTotalAmount);
-            receipt.setVerified(false);
+        Receipt savedReceipt =
+                receiptRepository.save(receipt);
 
-
-            receipt.setTotalAmount(ocrTotalAmount.compareTo(BigDecimal.ZERO) > 0 ? ocrTotalAmount : calculatedItemsTotal);
-        }
-
-        Receipt savedReceipt = receiptRepository.save(receipt);
-
-        eventProducer.publishReceiptCreated(savedReceipt);
+        eventSender.publishReceiptCreated(savedReceipt);
 
         return savedReceipt;
     }
 
+    @Transactional
+    public Receipt updateReceipt(
+            Long receiptId,
+            Receipt updatedReceipt,
+            Long userId
+    ) {
 
+        Receipt existingReceipt =
+                getReceiptById(receiptId);
+
+        verifyOwnership(
+                existingReceipt,
+                userId
+        );
+
+        existingReceipt.setStoreName(
+                updatedReceipt.getStoreName()
+        );
+
+        existingReceipt.setLocation(
+                updatedReceipt.getLocation()
+        );
+
+        existingReceipt.setReceiptDate(
+                updatedReceipt.getReceiptDate()
+        );
+
+        existingReceipt.getItems().clear();
+
+        if (updatedReceipt.getItems() != null) {
+
+            for (ReceiptItem item : updatedReceipt.getItems()) {
+
+                item.setId(null);
+                item.setReceipt(existingReceipt);
+
+                existingReceipt.getItems().add(item);
+            }
+        }
+
+        calculateAndVerifyTotal(existingReceipt);
+
+        Receipt savedReceipt =
+                receiptRepository.save(existingReceipt);
+
+        eventSender.publishReceiptUpdated(savedReceipt);
+
+        return savedReceipt;
+    }
 
     @Transactional(readOnly = true)
     public Receipt getReceiptById(Long id) {
+
         return receiptRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Receipt not found with id: " + id));
+                .orElseThrow(() ->
+                        new NoSuchElementException(
+                                "Receipt not found with id: " + id
+                        )
+                );
     }
 
     @Transactional(readOnly = true)
     public List<Receipt> getReceiptsByUserId(Long userId) {
+
         return receiptRepository.findByUserId(userId);
     }
 
     @Transactional
-    public void deleteReceipt(Long id) {
-        Receipt receipt = getReceiptById(id);
+    public void deleteReceipt(
+            Long receiptId,
+            Long userId
+    ) {
+
+        Receipt receipt =
+                getReceiptById(receiptId);
+
+        verifyOwnership(
+                receipt,
+                userId
+        );
+
         receiptRepository.delete(receipt);
-        log.info("Deleted Receipt #{} from database", id);
 
-        eventProducer.publishReceiptDeleted(id, receipt.getUserId());
+        log.info(
+                "Deleted receipt #{} belonging to user #{}",
+                receiptId,
+                userId
+        );
+
+        eventSender.publishReceiptDeleted(
+                receiptId,
+                userId
+        );
     }
 
-    @Transactional(readOnly = true)
-    public List<Receipt> getAllReceipts() {
-        List<Receipt> receipts = receiptRepository.findAll();
-        log.info("Spring Boot fant totalt {} kvitteringer i DB.", receipts.size());
-        return receipts;
+    private void attachItemsToReceipt(Receipt receipt) {
+
+        if (receipt.getItems() == null) {
+            return;
+        }
+
+        for (ReceiptItem item : receipt.getItems()) {
+            item.setReceipt(receipt);
+        }
     }
 
+    private void verifyOwnership(
+            Receipt receipt,
+            Long userId
+    ) {
+
+        if (!receipt.getUserId().equals(userId)) {
+
+            throw new IllegalArgumentException(
+                    "User does not own this receipt"
+            );
+        }
+    }
+
+    private void calculateAndVerifyTotal(
+            Receipt receipt
+    ) {
+
+        BigDecimal receiptTotal =
+                receipt.getTotalAmount() != null
+                        ? receipt.getTotalAmount()
+                        : BigDecimal.ZERO;
+
+        BigDecimal calculatedTotal =
+                BigDecimal.ZERO;
+
+        if (receipt.getItems() != null) {
+
+            for (ReceiptItem item : receipt.getItems()) {
+
+                BigDecimal quantity =
+                        item.getQuantity() != null
+                                ? item.getQuantity()
+                                : BigDecimal.ONE;
+
+                BigDecimal price =
+                        item.getPrice() != null
+                                ? item.getPrice()
+                                : BigDecimal.ZERO;
+
+                calculatedTotal =
+                        calculatedTotal.add(
+                                price.multiply(quantity)
+                        );
+            }
+        }
+
+        if (
+                calculatedTotal.compareTo(receiptTotal) == 0
+                        && receiptTotal.compareTo(BigDecimal.ZERO) > 0
+        ) {
+
+            receipt.setIsVerified(true);
+            receipt.setTotalAmount(
+                    calculatedTotal
+            );
+
+            log.info(
+                    "CHECKSUM MATCH: calculated={} receipt={}",
+                    calculatedTotal,
+                    receiptTotal
+            );
+
+        } else {
+
+            receipt.setIsVerified(false);
+
+            if (
+                    receiptTotal.compareTo(
+                            BigDecimal.ZERO
+                    ) > 0
+            ) {
+
+                receipt.setTotalAmount(
+                        receiptTotal
+                );
+
+            } else {
+
+                receipt.setTotalAmount(
+                        calculatedTotal
+                );
+            }
+
+            log.warn(
+                    "CHECKSUM MISMATCH: calculated={} receipt={}",
+                    calculatedTotal,
+                    receiptTotal
+            );
+        }
+    }
 }

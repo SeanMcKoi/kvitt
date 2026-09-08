@@ -33,26 +33,31 @@ public class OcrService {
             Resource resource = resourceLoader.getResource(tessdataPath);
             this.resolvedTessdataPath = resource.getFile().getAbsolutePath();
         } catch (IOException e) {
-            throw new IllegalStateException("Klarte ikke å lokalisere tessdata i resources-mappen!", e);
+            throw new IllegalStateException(
+                    "Klarte ikke å lokalisere tessdata i resources-mappen!",
+                    e
+            );
         }
     }
 
-    public OcrResponse extractText(MultipartFile file) throws IOException, TesseractException {
+    public OcrResponse extractText(MultipartFile file)
+            throws IOException, TesseractException {
+
         BufferedImage original = ImageIO.read(file.getInputStream());
+
         if (original == null) {
             throw new IOException("Could not read image");
         }
 
         BufferedImage processed = preprocess(original);
+
         Tesseract tesseract = new Tesseract();
 
         tesseract.setDatapath(resolvedTessdataPath);
         tesseract.setLanguage(language);
 
-
         String rawText = tesseract.doOCR(processed);
 
-        // debug
         System.out.println("========== OCR RAW TEXT ==========");
         System.out.println(rawText);
         System.out.println("========== END OCR RAW TEXT ==========");
@@ -61,12 +66,27 @@ public class OcrService {
     }
 
     private BufferedImage preprocess(BufferedImage original) {
+
         int width = original.getWidth();
         int height = original.getHeight();
-        BufferedImage grayscale = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY);
+
+        BufferedImage grayscale = new BufferedImage(
+                width,
+                height,
+                BufferedImage.TYPE_BYTE_GRAY
+        );
+
         Graphics2D graphics = grayscale.createGraphics();
-        graphics.drawImage(original, 0, 0, null);
+
+        graphics.drawImage(
+                original,
+                0,
+                0,
+                null
+        );
+
         graphics.dispose();
+
         return grayscale;
     }
 }

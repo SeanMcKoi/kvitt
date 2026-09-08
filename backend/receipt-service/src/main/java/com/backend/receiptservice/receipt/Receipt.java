@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Getter
@@ -36,8 +37,13 @@ public class Receipt {
     @Column(name = "total_amount", precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
-    @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    private List<ReceiptItem> items = new java.util.ArrayList<>();
+    @OneToMany(
+            mappedBy = "receipt",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private List<ReceiptItem> items = new ArrayList<>();
 
 
     @CreationTimestamp
@@ -46,6 +52,6 @@ public class Receipt {
 
     @Setter
     @Column(name = "is_verified")
-    private boolean isVerified = false; // Blir true hvis varesum matcher kvitteringstotalen
+    private Boolean isVerified = false;
 
 }

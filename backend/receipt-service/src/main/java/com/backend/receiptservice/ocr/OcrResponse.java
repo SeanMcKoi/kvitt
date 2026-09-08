@@ -1,13 +1,18 @@
 package com.backend.receiptservice.ocr;
 
 import com.backend.receiptservice.receipt.ReceiptItem;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public record OcrResponse(
         String merchant,
         String location,
-        String date,
-        Double total,
+        LocalDate receiptDate,
+        BigDecimal total,
         List<ReceiptItem> items,
-        String rawText
-) {}
+        String rawText,
+        List<String> warnings
+) {
+}
