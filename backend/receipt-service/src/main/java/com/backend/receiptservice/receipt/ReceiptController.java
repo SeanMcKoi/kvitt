@@ -1,6 +1,6 @@
 package com.backend.receiptservice.receipt;
 
-import com.backend.receiptservice.ocr.OcrResponse;
+import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.ocr.OcrService;
 import com.backend.receiptservice.receipt.dto.ReceiptCreateDto;
 import io.swagger.v3.oas.annotations.Parameter;

@@ -1,4 +1,4 @@
-package com.backend.receiptservice.ocr;
+package com.backend.receiptservice.ocr.model;
 
 import com.backend.receiptservice.receipt.ReceiptItem;
 

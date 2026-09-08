@@ -1,5 +1,7 @@
 package com.backend.receiptservice.ocr;
 
+import com.backend.receiptservice.ocr.model.OcrResponse;
+import com.backend.receiptservice.ocr.parser.ReceiptParser;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
 import org.springframework.beans.factory.annotation.Value;

@@ -1,4 +1,4 @@
-package com.backend.receiptservice.ocr;
+package com.backend.receiptservice.ocr.model;
 
 import java.math.BigDecimal;
 
