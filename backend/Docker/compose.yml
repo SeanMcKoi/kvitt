@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   backend:
     build:
@@ -19,6 +17,24 @@ services:
       - postgres
     restart: unless-stopped
 
+  receipt-service:
+    build:
+      context: ..
+      dockerfile: receipt-service/Dockerfile
+    container_name: kvitt-receipt-service
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/receipt_db
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+      - SPRING_FLYWAY_URL=jdbc:postgresql://postgres:5432/receipt_db
+      - SPRING_FLYWAY_USER=postgres
+      - SPRING_FLYWAY_PASSWORD=postgres
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
   postgres:
     image: postgres:17
     container_name: kvitt-postgres
@@ -31,6 +47,7 @@ services:
       - "5432:5432"
     volumes:
       - kvitt-postgres-data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
 
 volumes:
   kvitt-postgres-data:
