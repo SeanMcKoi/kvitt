@@ -4,9 +4,10 @@ FROM maven:3.9.6-eclipse-temurin-21 AS build
 WORKDIR /app
 
 COPY pom.xml .
-COPY kvitt-monolith/src ./src
-
-RUN mvn clean package -DskipTests
+COPY kvitt-monolith/pom.xml kvitt-monolith/
+COPY receipt-service/pom.xml receipt-service/
+COPY kvitt-monolith/src kvitt-monolith/src
+RUN mvn clean package -DskipTests -pl kvitt-monolith -am
 
 # Run:
 FROM eclipse-temurin:21-jre

@@ -20,5 +20,5 @@ npm run dev &
 
 echo "=== 📜 Attaching to Spring Boot Logs (Ctrl+C to detach) ==="
 cd "$PROJECT_ROOT/backend/Docker"
-# Points exactly to your 'backend' service name
-docker compose logs -f backend
+# Follows the monolith and every microservice split out of it
+docker compose logs -f backend receipt-service
