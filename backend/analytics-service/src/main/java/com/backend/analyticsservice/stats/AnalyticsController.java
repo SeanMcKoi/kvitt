@@ -16,16 +16,16 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/analytics")
 @RequiredArgsConstructor
-public class ReceiptStatsController {
+public class AnalyticsController {
 
-    private final ReceiptStatsService receiptStatsService;
+    private final AnalyticsService analyticsService;
 
     @GetMapping("/user/{userId}/summary")
     public ResponseEntity<SpendingSummaryDto> getSummary(
             @PathVariable Long userId
     ) {
         return ResponseEntity.ok(
-                receiptStatsService.getSummary(userId)
+                analyticsService.getSummary(userId)
         );
     }
 
@@ -34,7 +34,7 @@ public class ReceiptStatsController {
             @PathVariable Long userId
     ) {
         return ResponseEntity.ok(
-                receiptStatsService.getSpendingByCategory(userId)
+                analyticsService.getSpendingByCategory(userId)
         );
     }
 
@@ -43,7 +43,7 @@ public class ReceiptStatsController {
             @PathVariable Long userId
     ) {
         return ResponseEntity.ok(
-                receiptStatsService.getSpendingByStore(userId)
+                analyticsService.getSpendingByStore(userId)
         );
     }
 
@@ -52,7 +52,7 @@ public class ReceiptStatsController {
             @PathVariable Long userId
     ) {
         return ResponseEntity.ok(
-                receiptStatsService.getSpendingByMonth(userId)
+                analyticsService.getSpendingByMonth(userId)
         );
     }
 }

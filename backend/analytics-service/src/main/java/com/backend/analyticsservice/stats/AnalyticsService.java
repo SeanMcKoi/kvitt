@@ -16,7 +16,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class ReceiptStatsService {
+public class AnalyticsService {
 
     private final ReceiptSnapshotRepository snapshotRepository;
     private final ReceiptSnapshotItemRepository snapshotItemRepository;
