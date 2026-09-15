@@ -4,6 +4,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/budget")
@@ -59,6 +60,40 @@ public class BudgetController {
         );
     }
 
+    @GetMapping("/{userId}/fixed-expenses")
+    public ResponseEntity<List<FixedExpense>> getFixedExpenses(
+            @PathVariable Long userId
+    ) {
+        return ResponseEntity.ok(
+                budgetService.getFixedExpenses(userId)
+        );
+    }
+
+    @PostMapping("/{userId}/fixed-expenses")
+    public ResponseEntity<FixedExpense> addFixedExpense(
+            @PathVariable Long userId,
+            @RequestBody FixedExpenseRequest request
+    ) {
+        FixedExpense fixedExpense =
+                budgetService.addFixedExpense(
+                        userId,
+                        request.getAmount(),
+                        request.getCategory()
+                );
+
+        return ResponseEntity.ok(fixedExpense);
+    }
+
+    @DeleteMapping("/{userId}/fixed-expenses/{expenseId}")
+    public ResponseEntity<Void> deleteFixedExpense(
+            @PathVariable Long userId,
+            @PathVariable Long expenseId
+    ) {
+        budgetService.deleteFixedExpense(userId, expenseId);
+
+        return ResponseEntity.noContent().build();
+    }
+
     public static class BudgetRequest {
 
         private BigDecimal amount;
@@ -72,6 +107,31 @@ public class BudgetController {
 
         public void setAmount(BigDecimal amount) {
             this.amount = amount;
+        }
+    }
+
+    public static class FixedExpenseRequest {
+
+        private BigDecimal amount;
+        private String category;
+
+        public FixedExpenseRequest() {
+        }
+
+        public BigDecimal getAmount() {
+            return amount;
+        }
+
+        public void setAmount(BigDecimal amount) {
+            this.amount = amount;
+        }
+
+        public String getCategory() {
+            return category;
+        }
+
+        public void setCategory(String category) {
+            this.category = category;
         }
     }
 }

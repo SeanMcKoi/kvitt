@@ -15,13 +15,16 @@ public class BudgetService {
 
     private final BudgetRepository budgetRepository;
     private final ReceiptRepository receiptRepository;
+    private final FixedExpenseRepository fixedExpenseRepository;
 
     public BudgetService(
             BudgetRepository budgetRepository,
-            ReceiptRepository receiptRepository
+            ReceiptRepository receiptRepository,
+            FixedExpenseRepository fixedExpenseRepository
     ) {
         this.budgetRepository = budgetRepository;
         this.receiptRepository = receiptRepository;
+        this.fixedExpenseRepository = fixedExpenseRepository;
     }
 
     public Optional<Budget> getBudget(Long userId) {
@@ -86,11 +89,26 @@ public class BudgetService {
         BigDecimal spent =
                 getSpentThisMonth(userId);
 
+        BigDecimal fixedExpenses =
+                fixedExpenseRepository.findByUserId(userId)
+                        .stream()
+                        .map(FixedExpense::getAmount)
+                        .filter(amount ->
+                                amount != null
+                        )
+                        .reduce(
+                                BigDecimal.ZERO,
+                                BigDecimal::add
+                        );
+
         BigDecimal budgetAmount =
                 budget.getAmount();
 
+        BigDecimal totalUsed =
+                spent.add(fixedExpenses);
+
         BigDecimal remaining =
-                budgetAmount.subtract(spent);
+                budgetAmount.subtract(totalUsed);
 
         double percentageUsed;
 
@@ -98,7 +116,7 @@ public class BudgetService {
             percentageUsed = 0;
         } else {
             percentageUsed =
-                    spent
+                    totalUsed
                             .divide(
                                     budgetAmount,
                                     4,
@@ -113,8 +131,40 @@ public class BudgetService {
         return new BudgetSummary(
                 budgetAmount,
                 spent,
+                fixedExpenses,
                 remaining,
                 percentageUsed
         );
     }
+
+    public List<FixedExpense> getFixedExpenses(Long userId) {
+        return fixedExpenseRepository.findByUserId(userId);
+    }
+
+    public FixedExpense addFixedExpense(
+            Long userId,
+            BigDecimal amount,
+            String category
+    ) {
+        FixedExpense fixedExpense =
+                new FixedExpense(
+                        userId,
+                        amount,
+                        category
+                );
+
+        return fixedExpenseRepository.save(fixedExpense);
+    }
+
+    public void deleteFixedExpense(
+            Long userId,
+            Long expenseId
+    ) {
+        fixedExpenseRepository.findById(expenseId)
+                .filter(expense ->
+                        expense.getUserId().equals(userId)
+                )
+                .ifPresent(fixedExpenseRepository::delete);
+    }
 }
+
