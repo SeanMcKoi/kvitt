@@ -117,7 +117,12 @@ export default function App() {
                         <Route
                             path="/analytics"
                             element={
-                                <AnalyticsPage />
+                                user && token ? (
+                                    <AnalyticsPage
+                                        user={user}
+                                        token={token}
+                                    />
+                                ) : null
                             }
                         />
 
