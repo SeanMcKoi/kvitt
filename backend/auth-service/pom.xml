@@ -12,8 +12,8 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-    <artifactId>kvitt-auth-service</artifactId>
-    <name>kvitt-auth-service</name>
+    <artifactId>auth-service</artifactId>
+    <name>auth-service</name>
     <description>Kvitt authentication microservice</description>
 
     <dependencies>

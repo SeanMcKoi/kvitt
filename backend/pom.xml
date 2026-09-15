@@ -19,6 +19,7 @@
 
     <modules>
         <module>kvitt-monolith</module>
+        <module>auth-service</module>
         <module>receipt-service</module>
         <module>analytics-service</module>
     </modules>
