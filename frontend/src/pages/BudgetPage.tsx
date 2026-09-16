@@ -5,6 +5,10 @@ import {
     getBudget,
     saveBudget,
     getBudgetSummary,
+    getFixedExpenses,
+    addFixedExpense,
+    deleteFixedExpense,
+    type FixedExpense,
 } from "../services/budgetService";
 
 interface BudgetPageProps {
@@ -12,95 +16,148 @@ interface BudgetPageProps {
     token: string;
 }
 
+const FIXED_EXPENSE_CATEGORIES = [
+    "Leie",
+    "Mobil",
+    "Internett",
+    "Forsikring",
+    "Strømming",
+    "Annet",
+];
+
+const CATEGORY_COLORS: Record<string, string> = {
+    Leie: "bg-indigo-500",
+    Mobil: "bg-blue-500",
+    Internett: "bg-cyan-500",
+    Forsikring: "bg-amber-500",
+    Strømming: "bg-purple-500",
+    Annet: "bg-gray-400",
+};
+
 export default function BudgetPage({
-                                       user,
-                                       token,
-                                   }: BudgetPageProps) {
+    user,
+    token,
+}: BudgetPageProps) {
 
     const [amount, setAmount] = useState("");
-
     const [savedAmount, setSavedAmount] =
         useState<number | null>(null);
-
     const [spent, setSpent] =
         useState<number | null>(null);
-
+    const [fixedExpenses, setFixedExpenses] =
+        useState<FixedExpense[]>([]);
     const [remaining, setRemaining] =
         useState<number | null>(null);
-
     const [percentageUsed, setPercentageUsed] =
         useState<number | null>(null);
 
+    const [fixedExpenseAmount, setFixedExpenseAmount] =
+        useState("");
+    const [fixedExpenseCategory, setFixedExpenseCategory] =
+        useState(FIXED_EXPENSE_CATEGORIES[0]);
+
     const [isLoading, setIsLoading] =
         useState(true);
-
     const [isSaving, setIsSaving] =
         useState(false);
-
+    const [isAddingExpense, setIsAddingExpense] =
+        useState(false);
     const [error, setError] =
         useState("");
 
-    async function loadBudget() {
-        try {
-            setError("");
-
-            const budget =
-                await getBudget(
-                    user.id,
-                    token
-                );
-
-            if (budget) {
-                setSavedAmount(
-                    budget.amount
-                );
-
-                setAmount(
-                    budget.amount.toString()
-                );
-            }
-
-            const summary =
-                await getBudgetSummary(
-                    user.id,
-                    token
-                );
-
-            if (summary) {
-                setSavedAmount(
-                    summary.budget
-                );
-
-                setSpent(
-                    summary.spent
-                );
-
-                setRemaining(
-                    summary.remaining
-                );
-
-                setPercentageUsed(
-                    summary.percentageUsed
-                );
-            }
-
-        } catch (error) {
-            console.error(
-                "Error loading budget:",
-                error
-            );
-
-            setError(
-                "Could not load your budget."
-            );
-        } finally {
-            setIsLoading(false);
-        }
-    }
-
     useEffect(() => {
-        loadBudget();
+        let cancelled = false;
+
+        async function loadBudget() {
+            try {
+                const [budget, summary, expenses] =
+                    await Promise.all([
+                        getBudget(user.id, token),
+                        getBudgetSummary(user.id, token),
+                        getFixedExpenses(user.id, token),
+                    ]);
+
+                if (cancelled) {
+                    return;
+                }
+
+                if (budget) {
+                    setSavedAmount(budget.amount);
+                    setAmount(budget.amount.toString());
+                } else {
+                    setSavedAmount(null);
+                    setAmount("");
+                }
+
+                if (summary) {
+                    setSavedAmount(summary.budget);
+                    setSpent(summary.spent);
+                    setRemaining(summary.remaining);
+                    setPercentageUsed(summary.percentageUsed);
+                } else {
+                    setSpent(null);
+                    setRemaining(null);
+                    setPercentageUsed(null);
+                }
+
+                setFixedExpenses(expenses);
+                setError("");
+            } catch (error) {
+                if (cancelled) {
+                    return;
+                }
+
+                console.error(
+                    "Error loading budget:",
+                    error
+                );
+
+                setError(
+                    "Could not load your budget."
+                );
+            } finally {
+                if (!cancelled) {
+                    setIsLoading(false);
+                }
+            }
+        }
+
+        void loadBudget();
+
+        return () => {
+            cancelled = true;
+        };
     }, [user.id, token]);
+
+    async function refreshBudget() {
+        const [budget, summary, expenses] =
+            await Promise.all([
+                getBudget(user.id, token),
+                getBudgetSummary(user.id, token),
+                getFixedExpenses(user.id, token),
+            ]);
+
+        if (budget) {
+            setSavedAmount(budget.amount);
+            setAmount(budget.amount.toString());
+        } else {
+            setSavedAmount(null);
+            setAmount("");
+        }
+
+        if (summary) {
+            setSavedAmount(summary.budget);
+            setSpent(summary.spent);
+            setRemaining(summary.remaining);
+            setPercentageUsed(summary.percentageUsed);
+        } else {
+            setSpent(null);
+            setRemaining(null);
+            setPercentageUsed(null);
+        }
+
+        setFixedExpenses(expenses);
+    }
 
     async function handleSave() {
 
@@ -128,8 +185,7 @@ export default function BudgetPage({
                 token
             );
 
-
-            await loadBudget();
+            await refreshBudget();
 
         } catch (error) {
             console.error(
@@ -145,6 +201,87 @@ export default function BudgetPage({
         }
     }
 
+    async function handleAddFixedExpense() {
+
+        const expenseAmount =
+            Number(fixedExpenseAmount);
+
+        if (
+            !fixedExpenseAmount ||
+            isNaN(expenseAmount) ||
+            expenseAmount <= 0
+        ) {
+            setError(
+                "Please enter a valid fixed expense amount."
+            );
+            return;
+        }
+
+        if (!fixedExpenseCategory) {
+            setError(
+                "Please choose a category."
+            );
+            return;
+        }
+
+        try {
+            setError("");
+            setIsAddingExpense(true);
+
+            await addFixedExpense(
+                user.id,
+                expenseAmount,
+                fixedExpenseCategory,
+                token
+            );
+
+            setFixedExpenseAmount("");
+            setFixedExpenseCategory(
+                FIXED_EXPENSE_CATEGORIES[0]
+            );
+
+            await refreshBudget();
+
+        } catch (error) {
+            console.error(
+                "Error adding fixed expense:",
+                error
+            );
+
+            setError(
+                "Could not add the fixed expense."
+            );
+        } finally {
+            setIsAddingExpense(false);
+        }
+    }
+
+    async function handleDeleteFixedExpense(
+        expenseId: number
+    ) {
+        try {
+            setError("");
+
+            await deleteFixedExpense(
+                user.id,
+                expenseId,
+                token
+            );
+
+            await refreshBudget();
+
+        } catch (error) {
+            console.error(
+                "Error deleting fixed expense:",
+                error
+            );
+
+            setError(
+                "Could not delete the fixed expense."
+            );
+        }
+    }
+
     function formatAmount(
         value: number
     ) {
@@ -157,6 +294,28 @@ export default function BudgetPage({
         );
     }
 
+    function getTotalFixedExpenses() {
+        return fixedExpenses.reduce(
+            (total, expense) =>
+                total + expense.amount,
+            0
+        );
+    }
+
+    function getCategoryAmount(
+        category: string
+    ) {
+        return fixedExpenses
+            .filter(expense =>
+                expense.category === category
+            )
+            .reduce(
+                (total, expense) =>
+                    total + expense.amount,
+                0
+            );
+    }
+
     if (isLoading) {
         return (
             <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
@@ -167,6 +326,31 @@ export default function BudgetPage({
         );
     }
 
+    const totalFixedExpenses =
+        getTotalFixedExpenses();
+
+    const budgetForChart =
+        savedAmount !== null && savedAmount > 0
+            ? savedAmount
+            : 1;
+
+    const fixedExpensePercentage =
+        Math.min(
+            (totalFixedExpenses / budgetForChart) * 100,
+            100
+        );
+
+    const spentPercentage =
+        spent !== null
+            ? Math.min(
+                (spent / budgetForChart) * 100,
+                Math.max(
+                    100 - fixedExpensePercentage,
+                    0
+                )
+            )
+            : 0;
+
     return (
         <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
 
@@ -176,7 +360,7 @@ export default function BudgetPage({
                 </h1>
 
                 <p className="mt-1 text-gray-500">
-                    Set your monthly spending budget.
+                    Set your monthly spending budget and manage your fixed expenses.
                 </p>
             </header>
 
@@ -223,64 +407,358 @@ export default function BudgetPage({
 
                 </div>
 
-                {error && (
-                    <p className="mt-3 text-sm text-red-600">
-                        {error}
-                    </p>
-                )}
-
             </section>
 
             {savedAmount !== null && (
-                <section className="mt-8 grid max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <>
+                    <section className="mt-8 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-5">
 
-                    <div className="rounded-2xl border border-gray-200 p-6">
-                        <p className="text-sm font-medium text-gray-500">
-                            Monthly budget
-                        </p>
+                        <div className="rounded-2xl border border-gray-200 p-6">
+                            <p className="text-sm font-medium text-gray-500">
+                                Monthly budget
+                            </p>
 
-                        <p className="mt-2 text-2xl font-bold text-gray-900">
-                            {formatAmount(savedAmount)} kr
-                        </p>
-                    </div>
+                            <p className="mt-2 text-2xl font-bold text-gray-900">
+                                {formatAmount(savedAmount)} kr
+                            </p>
+                        </div>
 
-                    <div className="rounded-2xl border border-gray-200 p-6">
-                        <p className="text-sm font-medium text-gray-500">
-                            Spent this month
-                        </p>
+                        <div className="rounded-2xl border border-gray-200 p-6">
+                            <p className="text-sm font-medium text-gray-500">
+                                Fixed expenses
+                            </p>
 
-                        <p className="mt-2 text-2xl font-bold text-gray-900">
-                            {spent !== null
-                                ? `${formatAmount(spent)} kr`
-                                : "0,00 kr"}
-                        </p>
-                    </div>
+                            <p className="mt-2 text-2xl font-bold text-gray-900">
+                                {formatAmount(totalFixedExpenses)} kr
+                            </p>
+                        </div>
 
-                    <div className="rounded-2xl border border-gray-200 p-6">
-                        <p className="text-sm font-medium text-gray-500">
-                            Remaining
-                        </p>
+                        <div className="rounded-2xl border border-gray-200 p-6">
+                            <p className="text-sm font-medium text-gray-500">
+                                Spent this month
+                            </p>
 
-                        <p className="mt-2 text-2xl font-bold text-gray-900">
-                            {remaining !== null
-                                ? `${formatAmount(remaining)} kr`
-                                : "0,00 kr"}
-                        </p>
-                    </div>
+                            <p className="mt-2 text-2xl font-bold text-gray-900">
+                                {spent !== null
+                                    ? `${formatAmount(spent)} kr`
+                                    : "0,00 kr"}
+                            </p>
+                        </div>
 
-                    <div className="rounded-2xl border border-gray-200 p-6">
-                        <p className="text-sm font-medium text-gray-500">
-                            Budget used
-                        </p>
+                        <div className="rounded-2xl border border-gray-200 p-6">
+                            <p className="text-sm font-medium text-gray-500">
+                                Remaining
+                            </p>
 
-                        <p className="mt-2 text-2xl font-bold text-gray-900">
-                            {percentageUsed !== null
-                                ? `${percentageUsed.toFixed(1)} %`
-                                : "0,0 %"}
-                        </p>
-                    </div>
+                            <p
+                                className={`mt-2 text-2xl font-bold ${
+    remaining !== null &&
+    remaining < 0
+        ? "text-red-600"
+        : "text-gray-900"
+}`}
+                            >
+                                {remaining !== null
+                                    ? `${formatAmount(remaining)} kr`
+                                    : "0,00 kr"}
+                            </p>
+                        </div>
 
-                </section>
+                        <div className="rounded-2xl border border-gray-200 p-6">
+                            <p className="text-sm font-medium text-gray-500">
+                                Budget used
+                            </p>
+
+                            <p
+                                className={`mt-2 text-2xl font-bold ${
+    percentageUsed !== null &&
+    percentageUsed > 100
+        ? "text-red-600"
+        : "text-gray-900"
+}`}
+                            >
+                                {percentageUsed !== null
+                                    ? `${percentageUsed.toFixed(1)} %`
+                                    : "0,0 %"}
+                            </p>
+                        </div>
+
+                    </section>
+
+                    <section className="mt-8 max-w-5xl rounded-2xl border border-gray-200 p-6">
+
+                        <div className="mb-5">
+                            <h2 className="text-xl font-semibold text-gray-900">
+                                Budget overview
+                            </h2>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Fixed expenses and this month&apos;s spending compared with your budget.
+                            </p>
+                        </div>
+
+                        <div className="h-8 w-full overflow-hidden rounded-full bg-gray-100">
+
+                            <div className="flex h-full">
+
+                                {fixedExpenses.map((expense) => {
+                                    const width =
+                                        (expense.amount / budgetForChart) * 100;
+
+                                    return (
+                                        <div
+                                            key={expense.id}
+                                            title={`${expense.category}: ${formatAmount(expense.amount)} kr`}
+                                            className={`${CATEGORY_COLORS[expense.category] ?? "bg-gray-400"} h-full`}
+                                            style={{
+                                                width: `${Math.min(width, 100)}%`,
+                                            }}
+                                        />
+                                    );
+                                })}
+
+                                <div
+                                    className="h-full bg-gray-800"
+                                    style={{
+                                        width: `${spentPercentage}%`,
+                                    }}
+                                    title={`Spent: ${
+    spent !== null
+        ? formatAmount(spent)
+        : "0,00"
+} kr`}
+                                />
+
+                            </div>
+
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
+
+                            {FIXED_EXPENSE_CATEGORIES.map(
+                                (category) => {
+                                    const categoryAmount =
+                                        getCategoryAmount(category);
+
+                                    if (categoryAmount === 0) {
+                                        return null;
+                                    }
+
+                                    return (
+                                        <div
+                                            key={category}
+                                            className="flex items-center gap-2"
+                                        >
+                                            <span
+                                                className={`h-3 w-3 rounded-full ${
+    CATEGORY_COLORS[category] ??
+    "bg-gray-400"
+}`}
+                                            />
+
+                                            <span>
+                                                {category}:{" "}
+                                                {formatAmount(
+                                                    categoryAmount
+                                                )}{" "}
+                                                kr
+                                            </span>
+                                        </div>
+                                    );
+                                }
+                            )}
+
+                            {spent !== null && spent > 0 && (
+                                <div className="flex items-center gap-2">
+                                    <span className="h-3 w-3 rounded-full bg-gray-800" />
+
+                                    <span>
+                                        Spent: {formatAmount(spent)} kr
+                                    </span>
+                                </div>
+                            )}
+
+                            <div className="flex items-center gap-2">
+                                <span className="h-3 w-3 rounded-full border border-gray-300 bg-gray-100" />
+
+                                <span>
+                                    Remaining
+                                </span>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <section className="mt-8 grid max-w-5xl gap-6 lg:grid-cols-2">
+
+                        <div className="rounded-2xl bg-gray-50 p-6">
+
+                            <h2 className="text-xl font-semibold text-gray-900">
+                                Add fixed expense
+                            </h2>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Add a monthly expense that will automatically count against your budget.
+                            </p>
+
+                            <div className="mt-5 space-y-4">
+
+                                <div>
+                                    <label
+                                        htmlFor="fixed-expense-amount"
+                                        className="mb-2 block text-sm font-medium text-gray-700"
+                                    >
+                                        Amount
+                                    </label>
+
+                                    <div className="flex gap-3">
+
+                                        <input
+                                            id="fixed-expense-amount"
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={fixedExpenseAmount}
+                                            onChange={(event) =>
+                                                setFixedExpenseAmount(
+                                                    event.target.value
+                                                )
+                                            }
+                                            placeholder="799"
+                                            className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                        />
+
+                                        <span className="flex items-center text-gray-600">
+                                            kr
+                                        </span>
+
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label
+                                        htmlFor="fixed-expense-category"
+                                        className="mb-2 block text-sm font-medium text-gray-700"
+                                    >
+                                        Category
+                                    </label>
+
+                                    <select
+                                        id="fixed-expense-category"
+                                        value={fixedExpenseCategory}
+                                        onChange={(event) =>
+                                            setFixedExpenseCategory(
+                                                event.target.value
+                                            )
+                                        }
+                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                    >
+                                        {FIXED_EXPENSE_CATEGORIES.map(
+                                            (category) => (
+                                                <option
+                                                    key={category}
+                                                    value={category}
+                                                >
+                                                    {category}
+                                                </option>
+                                            )
+                                        )}
+                                    </select>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={handleAddFixedExpense}
+                                    disabled={isAddingExpense}
+                                    className="w-full rounded-lg bg-indigo-600 px-5 py-2.5 font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {isAddingExpense
+                                        ? "Adding..."
+                                        : "Add fixed expense"}
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                        <div className="rounded-2xl border border-gray-200 p-6">
+
+                            <h2 className="text-xl font-semibold text-gray-900">
+                                Fixed expenses
+                            </h2>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Your monthly fixed expenses.
+                            </p>
+
+                            <div className="mt-5 space-y-3">
+
+                                {fixedExpenses.length === 0 ? (
+                                    <p className="text-sm text-gray-500">
+                                        No fixed expenses added yet.
+                                    </p>
+                                ) : (
+                                    fixedExpenses.map(
+                                        (expense) => (
+                                            <div
+                                                key={expense.id}
+                                                className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3"
+                                            >
+                                                <div className="flex items-center gap-3">
+
+                                                    <span
+                                                        className={`h-3 w-3 rounded-full ${
+    CATEGORY_COLORS[
+        expense.category
+        ] ?? "bg-gray-400"
+}`}
+                                                    />
+
+                                                    <div>
+                                                        <p className="font-medium text-gray-900">
+                                                            {expense.category}
+                                                        </p>
+
+                                                        <p className="text-sm text-gray-500">
+                                                            {formatAmount(
+                                                                expense.amount
+                                                            )}{" "}
+                                                            kr / month
+                                                        </p>
+                                                    </div>
+
+                                                </div>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handleDeleteFixedExpense(
+                                                            expense.id
+                                                        )
+                                                    }
+                                                    className="text-sm font-medium text-red-600 hover:text-red-700"
+                                                >
+                                                    Delete
+                                                </button>
+
+                                            </div>
+                                        )
+                                    )
+                                )}
+
+                            </div>
+
+                        </div>
+
+                    </section>
+                </>
+            )}
+
+            {error && (
+                <p className="mt-4 max-w-5xl text-sm text-red-600">
+                    {error}
+                </p>
             )}
 
         </main>
