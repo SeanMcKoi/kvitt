@@ -1,7 +1,7 @@
 package com.backend.receiptservice.receipt;
 
-import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.ocr.OcrService;
+import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.receipt.dto.ReceiptCreateDto;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -13,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -43,14 +45,11 @@ public class ReceiptController {
             )
             @RequestParam("file") MultipartFile file,
 
-            @RequestHeader(
-                    value = "X-User-Id",
-                    defaultValue = "42"
-            ) Long userId
+            @RequestHeader("X-User-Id") Long userId
     ) {
-
         try {
-            OcrResponse ocrData = ocrService.extractText(file);
+            OcrResponse ocrData =
+                    ocrService.extractText(file);
 
             Receipt receipt = new Receipt();
 
@@ -78,10 +77,11 @@ public class ReceiptController {
                 );
             }
 
-            Receipt saved = receiptService.createReceipt(
-                    receipt,
-                    userId
-            );
+            Receipt saved =
+                    receiptService.createReceipt(
+                            receipt,
+                            userId
+                    );
 
             return ResponseEntity
                     .status(HttpStatus.CREATED)
@@ -98,38 +98,26 @@ public class ReceiptController {
     @PostMapping
     public ResponseEntity<Receipt> createReceipt(
             @RequestBody ReceiptCreateDto dto,
-
-            @RequestHeader(
-                    value = "X-User-Id",
-                    defaultValue = "42"
-            ) Long userId
+            @RequestHeader("X-User-Id") Long userId
     ) {
 
-        Receipt receipt = convertToEntity(dto);
+        Receipt receipt =
+                convertToEntity(dto);
 
-        Receipt created = receiptService.createReceipt(
-                receipt,
-                userId
-        );
+        Receipt created =
+                receiptService.createReceipt(
+                        receipt,
+                        userId
+                );
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(created);
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Receipt> getReceiptById(
-            @PathVariable Long id
-    ) {
-
-        return ResponseEntity.ok(
-                receiptService.getReceiptById(id)
-        );
-    }
-
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<List<Receipt>> getReceiptsByUserId(
-            @PathVariable Long userId
+    @GetMapping
+    public ResponseEntity<List<Receipt>> getReceipts(
+            @RequestHeader("X-User-Id") Long userId
     ) {
 
         return ResponseEntity.ok(
@@ -137,25 +125,36 @@ public class ReceiptController {
         );
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<Receipt> getReceiptById(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long userId
+    ) {
+
+        return ResponseEntity.ok(
+                receiptService.getReceiptById(
+                        id,
+                        userId
+                )
+        );
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<Receipt> updateReceipt(
             @PathVariable Long id,
-
             @RequestBody ReceiptCreateDto dto,
-
-            @RequestHeader(
-                    value = "X-User-Id",
-                    defaultValue = "42"
-            ) Long userId
+            @RequestHeader("X-User-Id") Long userId
     ) {
 
-        Receipt updatedReceipt = convertToEntity(dto);
+        Receipt updatedReceipt =
+                convertToEntity(dto);
 
-        Receipt updated = receiptService.updateReceipt(
-                id,
-                updatedReceipt,
-                userId
-        );
+        Receipt updated =
+                receiptService.updateReceipt(
+                        id,
+                        updatedReceipt,
+                        userId
+                );
 
         return ResponseEntity.ok(updated);
     }
@@ -163,11 +162,7 @@ public class ReceiptController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteReceipt(
             @PathVariable Long id,
-
-            @RequestHeader(
-                    value = "X-User-Id",
-                    defaultValue = "42"
-            ) Long userId
+            @RequestHeader("X-User-Id") Long userId
     ) {
 
         receiptService.deleteReceipt(
@@ -198,36 +193,60 @@ public class ReceiptController {
                 dto.getLocation()
         );
 
-        if (dto.getItems() != null) {
+        List<ReceiptItem> items =
+                dto.getItems() != null
+                        ? dto.getItems()
+                        .stream()
+                        .map(itemDto -> {
 
-            List<ReceiptItem> items = dto.getItems()
-                    .stream()
-                    .map(itemDto -> {
+                            ReceiptItem item =
+                                    new ReceiptItem();
 
-                        ReceiptItem item = new ReceiptItem();
+                            item.setName(
+                                    itemDto.getName()
+                            );
 
-                        item.setName(
-                                itemDto.getName()
+                            item.setQuantity(
+                                    itemDto.getQuantity()
+                            );
+
+                            item.setPrice(
+                                    itemDto.getPrice()
+                            );
+
+                            item.setCategory(
+                                    itemDto.getCategory()
+                            );
+
+                            return item;
+                        })
+                        .collect(Collectors.toList())
+                        : Collections.emptyList();
+
+        receipt.setItems(items);
+
+        BigDecimal total =
+                items.stream()
+                        .map(item -> {
+
+                            BigDecimal quantity =
+                                    item.getQuantity() != null
+                                            ? item.getQuantity()
+                                            : BigDecimal.ONE;
+
+                            BigDecimal price =
+                                    item.getPrice() != null
+                                            ? item.getPrice()
+                                            : BigDecimal.ZERO;
+
+                            return price.multiply(quantity);
+                        })
+                        .reduce(
+                                BigDecimal.ZERO,
+                                BigDecimal::add
                         );
 
-                        item.setQuantity(
-                                itemDto.getQuantity()
-                        );
-
-                        item.setPrice(
-                                itemDto.getPrice()
-                        );
-
-                        item.setCategory(
-                                itemDto.getCategory()
-                        );
-
-                        return item;
-                    })
-                    .collect(Collectors.toList());
-
-            receipt.setItems(items);
-        }
+        receipt.setTotalAmount(total);
 
         return receipt;
     }

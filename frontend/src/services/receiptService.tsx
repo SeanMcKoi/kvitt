@@ -13,10 +13,11 @@ export async function getReceipts(
     token: string
 ): Promise<Receipt[]> {
     const response = await fetch(
-        `${API_URL}/users/${userId}/receipts`,
+        `${API_URL}/receipts`,
         {
             headers: {
                 Authorization: `Bearer ${token}`,
+                "X-User-Id": userId.toString(),
             },
         }
     );
@@ -40,10 +41,6 @@ export async function uploadReceipt(
     const formData = new FormData();
 
     formData.append("image", file);
-    formData.append(
-        "userId",
-        userId.toString()
-    );
 
     const response = await fetch(
         `${API_URL}/receipts/ocr`,
@@ -51,6 +48,7 @@ export async function uploadReceipt(
             method: "POST",
             headers: {
                 Authorization: `Bearer ${token}`,
+                "X-User-Id": userId.toString(),
             },
             body: formData,
         }
@@ -71,6 +69,7 @@ export async function createReceipt(
     storeName: string,
     totalAmount: number,
     items: CreateReceiptItem[],
+    userId: number,
     token: string
 ): Promise<Receipt> {
     const response = await fetch(
@@ -80,6 +79,7 @@ export async function createReceipt(
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${token}`,
+                "X-User-Id": userId.toString(),
             },
             body: JSON.stringify({
                 storeName,
@@ -105,6 +105,7 @@ export async function createReceipt(
 
 export async function deleteReceipt(
     receiptId: number,
+    userId: number,
     token: string
 ): Promise<void> {
     const response = await fetch(
@@ -113,6 +114,7 @@ export async function deleteReceipt(
             method: "DELETE",
             headers: {
                 Authorization: `Bearer ${token}`,
+                "X-User-Id": userId.toString(),
             },
         }
     );

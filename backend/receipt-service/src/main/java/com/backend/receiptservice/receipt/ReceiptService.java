@@ -5,10 +5,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.NoSuchElementException;
+
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @Slf4j
 @Service
@@ -43,12 +45,7 @@ public class ReceiptService {
     ) {
 
         Receipt existingReceipt =
-                getReceiptById(receiptId);
-
-        verifyOwnership(
-                existingReceipt,
-                userId
-        );
+                getReceiptById(receiptId, userId);
 
         existingReceipt.setStoreName(
                 updatedReceipt.getStoreName()
@@ -86,14 +83,28 @@ public class ReceiptService {
     }
 
     @Transactional(readOnly = true)
-    public Receipt getReceiptById(Long id) {
+    public Receipt getReceiptById(
+            Long id,
+            Long userId
+    ) {
 
-        return receiptRepository.findById(id)
-                .orElseThrow(() ->
-                        new NoSuchElementException(
-                                "Receipt not found with id: " + id
-                        )
-                );
+        Receipt receipt =
+                receiptRepository.findById(id)
+                        .orElseThrow(() ->
+                                new ResponseStatusException(
+                                        NOT_FOUND,
+                                        "Receipt not found"
+                                )
+                        );
+
+        if (!receipt.getUserId().equals(userId)) {
+            throw new ResponseStatusException(
+                    NOT_FOUND,
+                    "Receipt not found"
+            );
+        }
+
+        return receipt;
     }
 
     @Transactional(readOnly = true)
@@ -109,12 +120,7 @@ public class ReceiptService {
     ) {
 
         Receipt receipt =
-                getReceiptById(receiptId);
-
-        verifyOwnership(
-                receipt,
-                userId
-        );
+                getReceiptById(receiptId, userId);
 
         receiptRepository.delete(receipt);
 
@@ -138,19 +144,6 @@ public class ReceiptService {
 
         for (ReceiptItem item : receipt.getItems()) {
             item.setReceipt(receipt);
-        }
-    }
-
-    private void verifyOwnership(
-            Receipt receipt,
-            Long userId
-    ) {
-
-        if (!receipt.getUserId().equals(userId)) {
-
-            throw new IllegalArgumentException(
-                    "User does not own this receipt"
-            );
         }
     }
 
