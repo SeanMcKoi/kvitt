@@ -1,0 +1,22 @@
+#!/bin/bash
+
+if [ "$(basename "$(pwd)")" != "kvitt" ] || [ ! -d "backend" ] || [ ! -d "frontend" ]; then
+    echo "❌ Error: You must run this script from the 'kvitt' root directory."
+    exit 1
+fi
+
+PROJECT_ROOT=$(pwd)
+
+trap 'echo -e "\n🛑 Stopping Local Frontend..."; kill $(jobs -p) 2>/dev/null; exit' INT TERM
+
+echo "=== 🐳 Starting Monolith in Docker ==="
+cd "$PROJECT_ROOT/backend/Docker"
+docker compose -f compose-mono.yml up -d --build
+
+echo "=== ⚡ Starting Local Frontend (Vite) ==="
+cd "$PROJECT_ROOT/frontend"
+npm run dev &
+
+echo "=== 📜 Attaching to Monolith Logs (Ctrl+C to detach) ==="
+cd "$PROJECT_ROOT/backend/Docker"
+docker compose -f compose-mono.yml logs -f backend
