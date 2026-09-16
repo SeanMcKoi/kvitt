@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8080/api/budget";
+const API_URL = "http://localhost:8084/api/budget";
 
 export interface Budget {
     id: number;
@@ -9,8 +9,16 @@ export interface Budget {
 export interface BudgetSummary {
     budget: number;
     spent: number;
+    fixedExpenses: number;
     remaining: number;
     percentageUsed: number;
+}
+
+export interface FixedExpense {
+    id: number;
+    userId: number;
+    amount: number;
+    category: string;
 }
 
 export async function getBudget(
@@ -20,24 +28,24 @@ export async function getBudget(
 
     const response = await fetch(
         `${API_URL}/${userId}`,
-        {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        }
+{
+    headers: {
+        Authorization: `Bearer ${token}`,
+    },
+}
+);
+
+if (response.status === 404) {
+    return null;
+}
+
+if (!response.ok) {
+    throw new Error(
+        "Failed to fetch budget"
     );
+}
 
-    if (response.status === 404) {
-        return null;
-    }
-
-    if (!response.ok) {
-        throw new Error(
-            "Failed to fetch budget"
-        );
-    }
-
-    return response.json();
+return response.json();
 }
 
 export async function saveBudget(
@@ -94,4 +102,81 @@ export async function getBudgetSummary(
     }
 
     return response.json();
+}
+
+export async function getFixedExpenses(
+    userId: number,
+    token: string
+): Promise<FixedExpense[]> {
+
+    const response = await fetch(
+        `${API_URL}/${userId}/fixed-expenses`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Failed to fetch fixed expenses"
+        );
+    }
+
+    return response.json();
+}
+
+export async function addFixedExpense(
+    userId: number,
+    amount: number,
+    category: string,
+    token: string
+): Promise<FixedExpense> {
+
+    const response = await fetch(
+        `${API_URL}/${userId}/fixed-expenses`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+                amount,
+                category,
+            }),
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Failed to add fixed expense"
+        );
+    }
+
+    return response.json();
+}
+
+export async function deleteFixedExpense(
+    userId: number,
+    expenseId: number,
+    token: string
+): Promise<void> {
+
+    const response = await fetch(
+        `${API_URL}/${userId}/fixed-expenses/${expenseId}`,
+        {
+            method: "DELETE",
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Failed to delete fixed expense"
+        );
+    }
 }
