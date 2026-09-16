@@ -1,5 +1,17 @@
 services:
 
+  api-gateway:
+    build:
+      context: ../api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    depends_on:
+      - auth-service
+      - receipt-service
+      - analytics-service
+    ports:
+      - "8080:8080"
+
   auth-db:
     image: postgres:17
     container_name: auth-db
@@ -14,8 +26,8 @@ services:
 
   auth-service:
     build:
-      context: ..
-      dockerfile: auth-service/Dockerfile
+      context: ../auth-service
+      dockerfile: Dockerfile
     container_name: auth-service
     depends_on:
       - auth-db
@@ -44,8 +56,8 @@ services:
 
   receipt-service:
     build:
-      context: ..
-      dockerfile: receipt-service/Dockerfile
+      context: ../receipt-service
+      dockerfile: Dockerfile
     container_name: receipt-service
     depends_on:
       - receipt-db
@@ -72,8 +84,8 @@ services:
 
   analytics-service:
     build:
-      context: ..
-      dockerfile: analytics-service/Dockerfile
+      context: ../analytics-service
+      dockerfile: Dockerfile
     container_name: analytics-service
     depends_on:
       - analytics-db

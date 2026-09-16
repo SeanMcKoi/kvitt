@@ -5,8 +5,6 @@ import com.backend.receiptservice.ocr.parser.ReceiptParser;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -18,28 +16,18 @@ import java.io.IOException;
 @Service
 public class OcrService {
 
-    private final String resolvedTessdataPath;
+    private final String tessdataPath;
     private final String language;
     private final ReceiptParser receiptParser;
 
     public OcrService(
-            @Value("${kvitt.ocr.tessdata-path:classpath:tessdata}") String tessdataPath,
+            @Value("${kvitt.ocr.tessdata-path:/usr/share/tessdata}") String tessdataPath,
             @Value("${kvitt.ocr.language:nor}") String language,
-            ReceiptParser receiptParser,
-            ResourceLoader resourceLoader
+            ReceiptParser receiptParser
     ) {
+        this.tessdataPath = tessdataPath;
         this.language = language;
         this.receiptParser = receiptParser;
-
-        try {
-            Resource resource = resourceLoader.getResource(tessdataPath);
-            this.resolvedTessdataPath = resource.getFile().getAbsolutePath();
-        } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Klarte ikke å lokalisere tessdata i resources-mappen!",
-                    e
-            );
-        }
     }
 
     public OcrResponse extractText(MultipartFile file)
@@ -55,7 +43,7 @@ public class OcrService {
 
         Tesseract tesseract = new Tesseract();
 
-        tesseract.setDatapath(resolvedTessdataPath);
+        tesseract.setDatapath(tessdataPath);
         tesseract.setLanguage(language);
 
         String rawText = tesseract.doOCR(processed);

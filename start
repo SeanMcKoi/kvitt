@@ -7,18 +7,16 @@ fi
 
 PROJECT_ROOT=$(pwd)
 
-# AUTOMATIC CLEANUP TRAP: Kills the local frontend job when you press Ctrl+C
 trap 'echo -e "\n🛑 Stopping Local Frontend..."; kill $(jobs -p) 2>/dev/null; exit' INT TERM
 
-echo "=== 🐳 Starting Backend Infrastructure in Docker ==="
+echo "=== 🐳 Starting Microservices in Docker ==="
 cd "$PROJECT_ROOT/backend/Docker"
-docker compose up -d
+docker compose -f compose.yml up -d --build
 
 echo "=== ⚡ Starting Local Frontend (Vite) ==="
 cd "$PROJECT_ROOT/frontend"
 npm run dev &
 
-echo "=== 📜 Attaching to Spring Boot Logs (Ctrl+C to detach) ==="
+echo "=== 📜 Attaching to API Gateway Logs (Ctrl+C to detach) ==="
 cd "$PROJECT_ROOT/backend/Docker"
-# Points exactly to your 'backend' service name
-docker compose logs -f backend
+docker compose -f compose.yml logs -f api-gateway
