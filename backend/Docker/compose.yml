@@ -1,36 +1,92 @@
-version: '3.8'
-
 services:
-  backend:
+
+  auth-db:
+    image: postgres:17
+    container_name: auth-db
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+
+  auth-service:
     build:
       context: ..
-      dockerfile: Dockerfile
-    container_name: kvitt-backend
-    ports:
-      - "8080:8080"
-    environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/kvitt
-      - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=postgres
-      - SPRING_FLYWAY_URL=jdbc:postgresql://postgres:5432/kvitt
-      - SPRING_FLYWAY_USER=postgres
-      - SPRING_FLYWAY_PASSWORD=postgres
+      dockerfile: auth-service/Dockerfile
+    container_name: auth-service
     depends_on:
-      - postgres
-    restart: unless-stopped
-
-  postgres:
-    image: postgres:17
-    container_name: kvitt-postgres
-    restart: unless-stopped
-    environment:
-      - POSTGRES_DB=kvitt
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - auth-db
     ports:
-      - "5432:5432"
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_FLYWAY_ENABLED: true
+      JWT_SECRET: your-256-bit-secret-your-256-bit-secret-your-256-bit-secret
+      JWT_EXPIRATION: 86400000
+
+  receipt-db:
+    image: postgres:17
+    container_name: receipt-db
+    environment:
+      POSTGRES_DB: receipt_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
     volumes:
-      - kvitt-postgres-data:/var/lib/postgresql/data
+      - receipt-db-data:/var/lib/postgresql/data
+
+  receipt-service:
+    build:
+      context: ..
+      dockerfile: receipt-service/Dockerfile
+    container_name: receipt-service
+    depends_on:
+      - receipt-db
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://receipt-db:5432/receipt_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_FLYWAY_ENABLED: true
+
+  analytics-db:
+    image: postgres:17
+    container_name: analytics-db
+    environment:
+      POSTGRES_DB: analytics_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5435:5432"
+    volumes:
+      - analytics-db-data:/var/lib/postgresql/data
+
+  analytics-service:
+    build:
+      context: ..
+      dockerfile: analytics-service/Dockerfile
+    container_name: analytics-service
+    depends_on:
+      - analytics-db
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://analytics-db:5432/analytics_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_FLYWAY_ENABLED: true
 
 volumes:
-  kvitt-postgres-data:
+  auth-db-data:
+  receipt-db-data:
+  analytics-db-data:
