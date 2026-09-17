@@ -22,6 +22,7 @@
         <module>auth-service</module>
         <module>receipt-service</module>
         <module>analytics-service</module>
+        <module>budget-service</module>
         <module>api-gateway</module>
     </modules>
 
