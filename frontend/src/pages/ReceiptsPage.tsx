@@ -56,6 +56,7 @@ export default function ReceiptsPage({
         try {
             await deleteReceipt(
                 receiptId,
+                user.id,
                 token
             );
 
