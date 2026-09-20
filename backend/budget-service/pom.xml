@@ -36,8 +36,17 @@
         </dependency>
 
         <dependency>
-            <groupId>org.springframework.kafka</groupId>
-            <artifactId>spring-kafka</artifactId>
+            <groupId>com.backend</groupId>
+            <artifactId>kvitt-events</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
+
+        <!-- The Boot starter, not raw spring-kafka: Boot 4 keeps Kafka autoconfiguration
+             in the separate spring-boot-kafka module, and without it @KafkaListener is
+             silently ignored and every spring.kafka.* property is inert. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
         <dependency>

@@ -1,0 +1,8 @@
+# The build context is now the whole backend tree (see the service Dockerfiles),
+# so keep local build output and tooling out of it.
+**/target
+**/.mvn
+**/mvnw
+**/mvnw.cmd
+**/*.iml
+Docker

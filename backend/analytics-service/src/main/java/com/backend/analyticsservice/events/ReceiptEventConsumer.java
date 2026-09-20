@@ -1,5 +1,8 @@
 package com.backend.analyticsservice.events;
 
+import com.backend.kvitt.events.KvittTopics;
+import com.backend.kvitt.events.ReceiptEvent;
+import com.backend.kvitt.events.ReceiptEventTypes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
@@ -12,7 +15,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ReceiptEventConsumer {
 
-    private static final String TOPIC = "receipt-events";
+    private static final String TOPIC = KvittTopics.RECEIPT_EVENTS;
 
     private final EventReceiver eventReceiver;
 
@@ -27,9 +30,9 @@ public class ReceiptEventConsumer {
         );
 
         switch (event.getEventType()) {
-            case "ReceiptCreated" -> eventReceiver.onReceiptCreated(event);
-            case "ReceiptUpdated" -> eventReceiver.onReceiptUpdated(event);
-            case "ReceiptDeleted" -> eventReceiver.onReceiptDeleted(event);
+            case ReceiptEventTypes.CREATED -> eventReceiver.onReceiptCreated(event);
+            case ReceiptEventTypes.UPDATED -> eventReceiver.onReceiptUpdated(event);
+            case ReceiptEventTypes.DELETED -> eventReceiver.onReceiptDeleted(event);
             default -> log.warn(
                     "Unknown event type '{}' for event ID: {}",
                     event.getEventType(),
