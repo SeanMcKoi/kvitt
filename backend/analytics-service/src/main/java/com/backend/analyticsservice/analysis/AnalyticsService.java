@@ -1,11 +1,11 @@
-package com.backend.analyticsservice.stats;
+package com.backend.analyticsservice.analysis;
 
 import com.backend.analyticsservice.snapshot.ReceiptSnapshotItemRepository;
 import com.backend.analyticsservice.snapshot.ReceiptSnapshotRepository;
-import com.backend.analyticsservice.stats.dto.CategorySpendDto;
-import com.backend.analyticsservice.stats.dto.MonthlySpendDto;
-import com.backend.analyticsservice.stats.dto.SpendingSummaryDto;
-import com.backend.analyticsservice.stats.dto.StoreSpendDto;
+import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
+import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
+import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
+import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

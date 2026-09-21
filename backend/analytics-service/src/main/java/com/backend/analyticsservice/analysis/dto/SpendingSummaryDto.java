@@ -1,4 +1,4 @@
-package com.backend.analyticsservice.stats.dto;
+package com.backend.analyticsservice.analysis.dto;
 
 import java.math.BigDecimal;
 
