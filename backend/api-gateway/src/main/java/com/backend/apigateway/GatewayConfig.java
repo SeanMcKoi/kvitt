@@ -24,6 +24,10 @@ public class GatewayConfig {
                         .path("/api/analytics/**")
                         .uri("http://analytics-service:8083"))
 
+                .route("budget-service", route -> route
+                        .path("/api/budget/**")
+                        .uri("http://budget-service:8084"))
+
                 .build();
     }
 }

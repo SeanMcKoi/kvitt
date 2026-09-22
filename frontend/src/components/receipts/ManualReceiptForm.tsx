@@ -7,6 +7,7 @@ import {
 import type { Receipt } from "../../types/receipt";
 
 interface ManualReceiptFormProps {
+    userId: number;
     token: string;
     onReceiptAdded: (
         receipt: Receipt
@@ -20,6 +21,7 @@ interface ManualReceiptItem {
 }
 
 export default function ManualReceiptForm({
+    userId,
     token,
     onReceiptAdded,
 }: ManualReceiptFormProps) {
@@ -135,6 +137,7 @@ export default function ManualReceiptForm({
                     storeName,
                     total,
                     items,
+                    userId,
                     token
                 );
 

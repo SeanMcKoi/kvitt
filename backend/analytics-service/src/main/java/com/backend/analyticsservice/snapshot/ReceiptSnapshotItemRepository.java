@@ -1,6 +1,6 @@
 package com.backend.analyticsservice.snapshot;
 
-import com.backend.analyticsservice.stats.dto.CategorySpendDto;
+import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,7 +12,7 @@ import java.util.List;
 public interface ReceiptSnapshotItemRepository extends JpaRepository<ReceiptSnapshotItem, Long> {
 
     @Query("""
-            select new com.backend.analyticsservice.stats.dto.CategorySpendDto(
+            select new com.backend.analyticsservice.analysis.dto.CategorySpendDto(
                 coalesce(i.category, 'Uncategorized'), sum(i.price * i.quantity), count(i)
             )
             from ReceiptSnapshotItem i

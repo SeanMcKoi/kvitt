@@ -1,5 +1,8 @@
 package com.backend.receiptservice.events;
 
+import com.backend.kvitt.events.KvittTopics;
+import com.backend.kvitt.events.ReceiptEvent;
+import com.backend.kvitt.events.ReceiptEventTypes;
 import com.backend.receiptservice.receipt.Receipt;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,19 +20,19 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ReceiptEventProducer implements EventSender {
 
-    private static final String TOPIC = "receipt-events";
+    private static final String TOPIC = KvittTopics.RECEIPT_EVENTS;
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Override
     public void publishReceiptCreated(Receipt receipt) {
-        ReceiptEvent event = buildBaseEvent(receipt, "ReceiptCreated");
+        ReceiptEvent event = buildBaseEvent(receipt, ReceiptEventTypes.CREATED);
         sendEvent(receipt.getId(), event);
     }
 
     @Override
     public void publishReceiptUpdated(Receipt receipt) {
-        ReceiptEvent event = buildBaseEvent(receipt, "ReceiptUpdated");
+        ReceiptEvent event = buildBaseEvent(receipt, ReceiptEventTypes.UPDATED);
         sendEvent(receipt.getId(), event);
     }
 
@@ -37,7 +40,7 @@ public class ReceiptEventProducer implements EventSender {
     public void publishReceiptDeleted(Long receiptId, Long userId) {
         ReceiptEvent event = ReceiptEvent.builder()
                 .eventId(UUID.randomUUID().toString())
-                .eventType("ReceiptDeleted")
+                .eventType(ReceiptEventTypes.DELETED)
                 .occurredAt(LocalDateTime.now())
                 .receiptId(receiptId)
                 .userId(userId)

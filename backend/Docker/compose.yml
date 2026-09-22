@@ -1,5 +1,38 @@
 services:
 
+  kafka:
+    image: apache/kafka:4.1.0
+    container_name: kafka
+    ports:
+      # Two listeners: KAFKA_ADVERTISED_LISTENERS is what the broker hands back to
+      # clients during metadata discovery, so containers must be told "kafka:9092"
+      # while anything on the host must be told "localhost:29092". One listener
+      # cannot serve both.
+      - "9092:9092"     # INTERNAL - container to container
+      - "29092:29092"   # EXTERNAL - host, IDE, CLI
+    environment:
+      KAFKA_NODE_ID: 1
+      CLUSTER_ID: kvitt-local-cluster
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
   api-gateway:
     build:
       context: ../api-gateway
@@ -9,6 +42,7 @@ services:
       - auth-service
       - receipt-service
       - analytics-service
+      - budget-service
     ports:
       - "8080:8080"
 
@@ -55,15 +89,21 @@ services:
       - receipt-db-data:/var/lib/postgresql/data
 
   receipt-service:
+    # Builds from the backend root because it depends on the shared kvitt-events module.
     build:
-      context: ../receipt-service
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: receipt-service/Dockerfile
     container_name: receipt-service
     depends_on:
-      - receipt-db
+      receipt-db:
+        condition: service_started
+      kafka:
+        condition: service_healthy
     ports:
       - "8082:8082"
     environment:
+      SPRING_PROFILES_ACTIVE: kafka
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://receipt-db:5432/receipt_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
@@ -84,21 +124,61 @@ services:
 
   analytics-service:
     build:
-      context: ../analytics-service
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: analytics-service/Dockerfile
     container_name: analytics-service
     depends_on:
-      - analytics-db
+      analytics-db:
+        condition: service_started
+      kafka:
+        condition: service_healthy
     ports:
       - "8083:8083"
     environment:
+      SPRING_PROFILES_ACTIVE: kafka
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://analytics-db:5432/analytics_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
 
+  budget-db:
+    image: postgres:17
+    container_name: budget-db
+    environment:
+      POSTGRES_DB: budget_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5436:5432"
+    volumes:
+      - budget-db-data:/var/lib/postgresql/data
+
+  budget-service:
+    build:
+      context: ..
+      dockerfile: budget-service/Dockerfile
+    container_name: budget-service
+    depends_on:
+      budget-db:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_PROFILES_ACTIVE: kafka
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DB_HOST: budget-db
+      DB_PORT: 5432          # container-internal port, not the 5436 host mapping
+      DB_NAME: budget_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+
 volumes:
   auth-db-data:
   receipt-db-data:
   analytics-db-data:
+  budget-db-data:
+  kafka-data:

@@ -1,7 +1,7 @@
 package com.backend.analyticsservice.snapshot;
 
 import com.backend.analyticsservice.events.EventReceiver;
-import com.backend.analyticsservice.events.ReceiptEvent;
+import com.backend.kvitt.events.ReceiptEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

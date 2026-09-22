@@ -18,6 +18,7 @@
     <description>kvitt-parent</description>
 
     <modules>
+        <module>kvitt-events</module>
         <module>kvitt-monolith</module>
         <module>auth-service</module>
         <module>receipt-service</module>

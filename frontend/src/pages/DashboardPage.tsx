@@ -74,6 +74,7 @@ export default function DashboardPage({
         try {
             await deleteReceipt(
                 receiptId,
+                user.id,
                 token
             );
 
@@ -139,6 +140,7 @@ export default function DashboardPage({
                     />
 
                     <ManualReceiptForm
+                        userId={user.id}
                         token={token}
                         onReceiptAdded={
                             handleReceiptAdded

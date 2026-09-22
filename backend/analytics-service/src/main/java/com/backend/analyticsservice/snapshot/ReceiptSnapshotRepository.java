@@ -1,8 +1,8 @@
 package com.backend.analyticsservice.snapshot;
 
-import com.backend.analyticsservice.stats.dto.MonthlySpendDto;
-import com.backend.analyticsservice.stats.dto.SpendingSummaryDto;
-import com.backend.analyticsservice.stats.dto.StoreSpendDto;
+import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
+import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
+import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,7 +16,7 @@ public interface ReceiptSnapshotRepository extends JpaRepository<ReceiptSnapshot
     List<ReceiptSnapshot> findByUserId(Long userId);
 
     @Query("""
-            select new com.backend.analyticsservice.stats.dto.SpendingSummaryDto(
+            select new com.backend.analyticsservice.analysis.dto.SpendingSummaryDto(
                 count(r), sum(r.totalAmount)
             )
             from ReceiptSnapshot r
@@ -25,7 +25,7 @@ public interface ReceiptSnapshotRepository extends JpaRepository<ReceiptSnapshot
     SpendingSummaryDto sumSpendingSummary(@Param("userId") Long userId);
 
     @Query("""
-            select new com.backend.analyticsservice.stats.dto.StoreSpendDto(
+            select new com.backend.analyticsservice.analysis.dto.StoreSpendDto(
                 r.storeName, sum(r.totalAmount), count(r)
             )
             from ReceiptSnapshot r
@@ -36,7 +36,7 @@ public interface ReceiptSnapshotRepository extends JpaRepository<ReceiptSnapshot
     List<StoreSpendDto> sumSpendingByStore(@Param("userId") Long userId);
 
     @Query("""
-            select new com.backend.analyticsservice.stats.dto.MonthlySpendDto(
+            select new com.backend.analyticsservice.analysis.dto.MonthlySpendDto(
                 cast(function('to_char', r.receiptDate, 'YYYY-MM') as string), sum(r.totalAmount)
             )
             from ReceiptSnapshot r
