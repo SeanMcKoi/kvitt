@@ -40,7 +40,7 @@ export async function uploadReceipt(
 ): Promise<Receipt> {
     const formData = new FormData();
 
-    formData.append("image", file);
+    formData.append("file", file);
 
     const response = await fetch(
         `${API_URL}/receipts/ocr`,

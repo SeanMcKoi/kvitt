@@ -1,18 +1,20 @@
-# Build:
+# Build
 FROM maven:3.9.6-eclipse-temurin-21 AS build
 
 WORKDIR /app
 
-# Keep the multi-module layout: the monolith inherits from the parent pom.
-# Building the child with -f resolves the parent via relativePath without
-# requiring the other modules (receipt-service, analytics-service) to exist.
 COPY pom.xml .
-COPY kvitt-monolith/pom.xml ./kvitt-monolith/pom.xml
-COPY kvitt-monolith/src ./kvitt-monolith/src
 
-RUN mvn -f kvitt-monolith/pom.xml clean package -DskipTests
+COPY kvitt-events/pom.xml kvitt-events/
+COPY kvitt-events/src kvitt-events/src
 
-# Run:
+COPY receipt-service/pom.xml receipt-service/
+COPY receipt-service/src receipt-service/src
+
+RUN mvn clean package -DskipTests -pl receipt-service -am
+
+
+# Run
 FROM eclipse-temurin:21-jre
 
 # Install native Tesseract dependencies
@@ -23,17 +25,19 @@ RUN apt-get update && \
         libleptonica-dev && \
     rm -rf /var/lib/apt/lists/*
 
-# Copy OCR language models
-COPY kvitt-monolith/src/main/resources/tessdata/eng.traineddata \
+# Install OCR language models
+COPY receipt-service/src/main/resources/tessdata/eng.traineddata \
      /usr/share/tesseract-ocr/5/tessdata/eng.traineddata
 
-COPY kvitt-monolith/src/main/resources/tessdata/nor.traineddata \
+COPY receipt-service/src/main/resources/tessdata/nor.traineddata \
      /usr/share/tesseract-ocr/5/tessdata/nor.traineddata
+
+ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
 
 WORKDIR /app
 
-COPY --from=build /app/kvitt-monolith/target/kvitt-monolith-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /app/receipt-service/target/receipt-service-0.0.1-SNAPSHOT.jar app.jar
 
-EXPOSE 8080
+EXPOSE 8082
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
