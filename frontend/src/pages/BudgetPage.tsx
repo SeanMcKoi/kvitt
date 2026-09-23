@@ -8,7 +8,9 @@ import {
     getFixedExpenses,
     addFixedExpense,
     deleteFixedExpense,
+    getBudgetHistory,
     type FixedExpense,
+    type BudgetHistory,
 } from "../services/budgetService";
 
 interface BudgetPageProps {
@@ -34,11 +36,25 @@ const CATEGORY_COLORS: Record<string, string> = {
     Annet: "bg-gray-400",
 };
 
+const MONTH_NAMES = [
+    "Januar",
+    "Februar",
+    "Mars",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+];
+
 export default function BudgetPage({
     user,
     token,
 }: BudgetPageProps) {
-
     const [amount, setAmount] = useState("");
     const [savedAmount, setSavedAmount] =
         useState<number | null>(null);
@@ -50,6 +66,11 @@ export default function BudgetPage({
         useState<number | null>(null);
     const [percentageUsed, setPercentageUsed] =
         useState<number | null>(null);
+
+    const [budgetHistory, setBudgetHistory] =
+        useState<BudgetHistory[]>([]);
+    const [selectedHistory, setSelectedHistory] =
+        useState<BudgetHistory | null>(null);
 
     const [fixedExpenseAmount, setFixedExpenseAmount] =
         useState("");
@@ -70,12 +91,17 @@ export default function BudgetPage({
 
         async function loadBudget() {
             try {
-                const [budget, summary, expenses] =
-                    await Promise.all([
-                        getBudget(user.id, token),
-                        getBudgetSummary(user.id, token),
-                        getFixedExpenses(user.id, token),
-                    ]);
+                const [
+                    budget,
+                    summary,
+                    expenses,
+                    history,
+                ] = await Promise.all([
+                    getBudget(user.id, token),
+                    getBudgetSummary(user.id, token),
+                    getFixedExpenses(user.id, token),
+                    getBudgetHistory(user.id, token),
+                ]);
 
                 if (cancelled) {
                     return;
@@ -101,6 +127,7 @@ export default function BudgetPage({
                 }
 
                 setFixedExpenses(expenses);
+                setBudgetHistory(history);
                 setError("");
             } catch (error) {
                 if (cancelled) {
@@ -130,12 +157,17 @@ export default function BudgetPage({
     }, [user.id, token]);
 
     async function refreshBudget() {
-        const [budget, summary, expenses] =
-            await Promise.all([
-                getBudget(user.id, token),
-                getBudgetSummary(user.id, token),
-                getFixedExpenses(user.id, token),
-            ]);
+        const [
+            budget,
+            summary,
+            expenses,
+            history,
+        ] = await Promise.all([
+            getBudget(user.id, token),
+            getBudgetSummary(user.id, token),
+            getFixedExpenses(user.id, token),
+            getBudgetHistory(user.id, token),
+        ]);
 
         if (budget) {
             setSavedAmount(budget.amount);
@@ -157,10 +189,10 @@ export default function BudgetPage({
         }
 
         setFixedExpenses(expenses);
+        setBudgetHistory(history);
     }
 
     async function handleSave() {
-
         const budgetAmount =
             Number(amount);
 
@@ -186,7 +218,6 @@ export default function BudgetPage({
             );
 
             await refreshBudget();
-
         } catch (error) {
             console.error(
                 "Error saving budget:",
@@ -202,7 +233,6 @@ export default function BudgetPage({
     }
 
     async function handleAddFixedExpense() {
-
         const expenseAmount =
             Number(fixedExpenseAmount);
 
@@ -241,7 +271,6 @@ export default function BudgetPage({
             );
 
             await refreshBudget();
-
         } catch (error) {
             console.error(
                 "Error adding fixed expense:",
@@ -269,7 +298,6 @@ export default function BudgetPage({
             );
 
             await refreshBudget();
-
         } catch (error) {
             console.error(
                 "Error deleting fixed expense:",
@@ -292,6 +320,12 @@ export default function BudgetPage({
                 maximumFractionDigits: 2,
             }
         );
+    }
+
+    function formatHistoryMonth(
+        history: BudgetHistory
+    ) {
+        return `${MONTH_NAMES[history.month - 1]} ${history.year}`;
     }
 
     function getTotalFixedExpenses() {
@@ -354,15 +388,172 @@ export default function BudgetPage({
     return (
         <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
 
-            <header className="mb-8">
-                <h1 className="text-3xl font-bold tracking-tight text-gray-900">
-                    Monthly Budget
-                </h1>
+            <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 
-                <p className="mt-1 text-gray-500">
-                    Set your monthly spending budget and manage your fixed expenses.
-                </p>
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+                        Monthly Budget
+                    </h1>
+
+                    <p className="mt-1 text-gray-500">
+                        Set your monthly spending budget and manage your fixed expenses.
+                    </p>
+                </div>
+
+                {budgetHistory.length > 0 && (
+                    <div className="w-fit rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 sm:ml-auto">
+                        <label
+                            htmlFor="budget-history"
+                            className="mb-1 block text-xs font-medium text-gray-500"
+                        >
+                            Budget history
+                        </label>
+
+                        <select
+                            id="budget-history"
+                            value={
+                                selectedHistory
+                                    ? selectedHistory.id
+                                    : ""
+                            }
+                            onChange={(event) => {
+                                const history =
+                                    budgetHistory.find(
+                                        (item) =>
+                                            item.id ===
+                                            Number(
+                                                event.target.value
+                                            )
+                                    );
+
+                                setSelectedHistory(
+                                    history ?? null
+                                );
+                            }}
+                            className="min-w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                        >
+                            <option value="">
+                                Select a month
+                            </option>
+
+                            {budgetHistory.map(
+                                (history) => (
+                                    <option
+                                        key={history.id}
+                                        value={history.id}
+                                    >
+                                        {formatHistoryMonth(
+                                            history
+                                        )}
+                                    </option>
+                                )
+                            )}
+                        </select>
+                    </div>
+                )}
+
             </header>
+
+            {selectedHistory && (
+                <section className="mb-8 max-w-5xl rounded-2xl border border-gray-200 bg-gray-50 p-4">
+
+                    <div className="mb-3 flex items-center justify-between">
+
+                        <h2 className="text-sm font-semibold text-gray-900">
+                            {formatHistoryMonth(
+                                selectedHistory
+                            )}
+                        </h2>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setSelectedHistory(null)
+                            }
+                            className="text-xs font-medium text-gray-500 hover:text-gray-700"
+                        >
+                            Close
+                        </button>
+
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+
+                        <div className="rounded-xl bg-white p-4">
+                            <p className="text-xs font-medium text-gray-500">
+                                Budget
+                            </p>
+
+                            <p className="mt-1 text-lg font-bold text-gray-900">
+                                {formatAmount(
+                                    selectedHistory.budgetAmount
+                                )}{" "}
+                                kr
+                            </p>
+                        </div>
+
+                        <div className="rounded-xl bg-white p-4">
+                            <p className="text-xs font-medium text-gray-500">
+                                Spent
+                            </p>
+
+                            <p className="mt-1 text-lg font-bold text-gray-900">
+                                {formatAmount(
+                                    selectedHistory.spent
+                                )}{" "}
+                                kr
+                            </p>
+                        </div>
+
+                        <div className="rounded-xl bg-white p-4">
+                            <p className="text-xs font-medium text-gray-500">
+                                Fixed expenses
+                            </p>
+
+                            <p className="mt-1 text-lg font-bold text-gray-900">
+                                {formatAmount(
+                                    selectedHistory.fixedExpenses
+                                )}{" "}
+                                kr
+                            </p>
+                        </div>
+
+                        <div className="rounded-xl bg-white p-4">
+                            <p className="text-xs font-medium text-gray-500">
+                                Total used
+                            </p>
+
+                            <p className="mt-1 text-lg font-bold text-gray-900">
+                                {formatAmount(
+                                    selectedHistory.totalUsed
+                                )}{" "}
+                                kr
+                            </p>
+                        </div>
+
+                        <div className="rounded-xl bg-white p-4">
+                            <p className="text-xs font-medium text-gray-500">
+                                Remaining
+                            </p>
+
+                            <p
+                                className={`mt-1 text-lg font-bold ${
+    selectedHistory.remaining < 0
+        ? "text-red-600"
+        : "text-gray-900"
+}`}
+                            >
+                                {formatAmount(
+                                    selectedHistory.remaining
+                                )}{" "}
+                                kr
+                            </p>
+                        </div>
+
+                    </div>
+
+                </section>
+            )}
 
             <section className="max-w-xl rounded-2xl bg-gray-50 p-6">
 
@@ -764,3 +955,4 @@ export default function BudgetPage({
         </main>
     );
 }
+

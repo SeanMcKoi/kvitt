@@ -21,6 +21,18 @@ export interface FixedExpense {
     category: string;
 }
 
+export interface BudgetHistory {
+    id: number;
+    userId: number;
+    year: number;
+    month: number;
+    budgetAmount: number;
+    spent: number;
+    fixedExpenses: number;
+    totalUsed: number;
+    remaining: number;
+}
+
 export async function getBudget(
     userId: number,
     token: string
@@ -179,4 +191,27 @@ export async function deleteFixedExpense(
             "Failed to delete fixed expense"
         );
     }
+}
+
+export async function getBudgetHistory(
+    userId: number,
+    token: string
+): Promise<BudgetHistory[]> {
+
+    const response = await fetch(
+        `${API_URL}/${userId}/history`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Failed to fetch budget history"
+        );
+    }
+
+    return response.json();
 }

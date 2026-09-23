@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,15 +17,18 @@ public class BudgetService {
     private final BudgetRepository budgetRepository;
     private final ReceiptRepository receiptRepository;
     private final FixedExpenseRepository fixedExpenseRepository;
+    private final BudgetHistoryRepository budgetHistoryRepository;
 
     public BudgetService(
             BudgetRepository budgetRepository,
             ReceiptRepository receiptRepository,
-            FixedExpenseRepository fixedExpenseRepository
+            FixedExpenseRepository fixedExpenseRepository,
+            BudgetHistoryRepository budgetHistoryRepository
     ) {
         this.budgetRepository = budgetRepository;
         this.receiptRepository = receiptRepository;
         this.fixedExpenseRepository = fixedExpenseRepository;
+        this.budgetHistoryRepository = budgetHistoryRepository;
     }
 
     public Optional<Budget> getBudget(Long userId) {
@@ -165,6 +169,107 @@ public class BudgetService {
                         expense.getUserId().equals(userId)
                 )
                 .ifPresent(fixedExpenseRepository::delete);
+    }
+
+    public List<BudgetHistory> getBudgetHistory(Long userId) {
+        return budgetHistoryRepository
+                .findByUserIdOrderByYearDescMonthDesc(userId);
+    }
+
+    public Optional<BudgetHistory> getBudgetHistoryForMonth(
+            Long userId,
+            int year,
+            int month
+    ) {
+        return budgetHistoryRepository
+                .findByUserIdAndYearAndMonth(
+                        userId,
+                        year,
+                        month
+                );
+    }
+
+    public BudgetHistory createHistorySnapshot(
+            Long userId,
+            YearMonth month
+    ) {
+
+        Budget budget = budgetRepository.findByUserId(userId)
+                .orElseThrow(() ->
+                        new RuntimeException("Budget not found")
+                );
+
+        BigDecimal spent =
+                getSpentForMonth(userId, month);
+
+        BigDecimal fixedExpenses =
+                fixedExpenseRepository.findByUserId(userId)
+                        .stream()
+                        .map(FixedExpense::getAmount)
+                        .filter(amount ->
+                                amount != null
+                        )
+                        .reduce(
+                                BigDecimal.ZERO,
+                                BigDecimal::add
+                        );
+
+        BigDecimal budgetAmount =
+                budget.getAmount();
+
+        BigDecimal totalUsed =
+                spent.add(fixedExpenses);
+
+        BigDecimal remaining =
+                budgetAmount.subtract(totalUsed);
+
+        BudgetHistory history = new BudgetHistory(
+                userId,
+                month,
+                budgetAmount,
+                spent,
+                fixedExpenses,
+                totalUsed,
+                remaining
+        );
+
+        return budgetHistoryRepository.save(history);
+    }
+
+    private BigDecimal getSpentForMonth(
+            Long userId,
+            YearMonth month
+    ) {
+
+        List<Receipt> receipts =
+                receiptRepository.findByUserId(userId);
+
+        LocalDate startOfMonth =
+                month.atDay(1);
+
+        LocalDate startOfNextMonth =
+                month.plusMonths(1).atDay(1);
+
+        return receipts.stream()
+                .filter(receipt ->
+                        receipt.getReceiptDate() != null
+                )
+                .filter(receipt ->
+                        !receipt.getReceiptDate()
+                                .isBefore(startOfMonth)
+                )
+                .filter(receipt ->
+                        receipt.getReceiptDate()
+                                .isBefore(startOfNextMonth)
+                )
+                .map(Receipt::getTotalAmount)
+                .filter(amount ->
+                        amount != null
+                )
+                .reduce(
+                        BigDecimal.ZERO,
+                        BigDecimal::add
+                );
     }
 }
 

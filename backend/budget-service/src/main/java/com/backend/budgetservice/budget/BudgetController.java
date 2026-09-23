@@ -93,6 +93,30 @@ public class BudgetController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/{userId}/history")
+    public ResponseEntity<List<BudgetHistory>> getBudgetHistory(
+            @PathVariable Long userId
+    ) {
+        return ResponseEntity.ok(
+                budgetService.getBudgetHistory(userId)
+        );
+    }
+
+    @GetMapping("/{userId}/history/{year}/{month}")
+    public ResponseEntity<BudgetHistory> getBudgetHistoryForMonth(
+            @PathVariable Long userId,
+            @PathVariable int year,
+            @PathVariable int month
+    ) {
+        return budgetService.getBudgetHistoryForMonth(
+                        userId,
+                        year,
+                        month
+                )
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     public static class BudgetRequest {
 
         private BigDecimal amount;
@@ -117,14 +141,6 @@ public class BudgetController {
         public FixedExpenseRequest() {
         }
 
-        public BigDecimal getAmount() {
-            return amount;
-        }
-
-        public void setAmount(BigDecimal amount) {
-            this.amount = amount;
-        }
-
         public String getCategory() {
             return category;
         }
@@ -132,5 +148,14 @@ public class BudgetController {
         public void setCategory(String category) {
             this.category = category;
         }
+
+        public BigDecimal getAmount() {
+            return amount;
+        }
+
+        public void setAmount(BigDecimal amount) {
+            this.amount = amount;
+        }
     }
 }
+
