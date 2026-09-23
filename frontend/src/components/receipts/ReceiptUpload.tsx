@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import heic2any from "heic2any";
 
 import { uploadReceipt } from "../../services/receiptService";
 import type { Receipt } from "../../types/receipt";
@@ -10,26 +11,50 @@ interface ReceiptUploadProps {
 }
 
 export default function ReceiptUpload({
-    userId,
-    token,
-    onReceiptAdded,
-}: ReceiptUploadProps) {
-    const [selectedFile, setSelectedFile] =
-        useState<File | null>(null);
+                                          userId,
+                                          token,
+                                          onReceiptAdded,
+                                      }: ReceiptUploadProps) {
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
+    const [statusMessage, setStatusMessage] = useState<string>("");
 
-    const [isUploading, setIsUploading] =
-        useState(false);
-
-    const fileInputRef =
-        useRef<HTMLInputElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
-        const file =
-            event.target.files?.[0] ?? null;
-
+        const file = event.target.files?.[0] ?? null;
         setSelectedFile(file);
+    };
+
+    const processImageFile = async (file: File): Promise<File> => {
+        const isHeic =
+            file.name.toLowerCase().endsWith(".heic") ||
+            file.type === "image/heic" ||
+            file.type === "image/heif";
+
+        if (!isHeic) {
+            return file;
+        }
+
+        setStatusMessage("Converting iPhone HEIC image to JPG...");
+
+        const convertedBlob = await heic2any({
+            blob: file,
+            toType: "image/jpeg",
+            quality: 0.9,
+        });
+
+        const singleBlob = Array.isArray(convertedBlob)
+            ? convertedBlob[0]
+            : convertedBlob;
+
+        return new File(
+            [singleBlob],
+            file.name.replace(/\.(heic|heif)$/i, ".jpg"),
+            { type: "image/jpeg" }
+        );
     };
 
     const handleSubmit = async (
@@ -45,24 +70,25 @@ export default function ReceiptUpload({
         setIsUploading(true);
 
         try {
+            const fileToUpload = await processImageFile(selectedFile);
+
+            setStatusMessage("Processing receipt with OCR...");
             const newReceipt = await uploadReceipt(
-                selectedFile,
+                fileToUpload,
                 userId,
                 token
             );
 
             onReceiptAdded(newReceipt);
-
             setSelectedFile(null);
 
-            // Reset the file input after successful upload
             if (fileInputRef.current) {
                 fileInputRef.current.value = "";
             }
 
             alert("Receipt processed successfully!");
         } catch (error) {
-            console.error("Image upload error:", error);
+            console.error("Image upload/conversion error:", error);
 
             if (error instanceof Error) {
                 alert(error.message);
@@ -71,6 +97,7 @@ export default function ReceiptUpload({
             }
         } finally {
             setIsUploading(false);
+            setStatusMessage("");
         }
     };
 
@@ -87,7 +114,7 @@ export default function ReceiptUpload({
                 <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.heic,.HEIC"
                     onChange={handleFileChange}
                     disabled={isUploading}
                     className="block w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-700 file:mr-4 file:rounded-md file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
@@ -95,19 +122,20 @@ export default function ReceiptUpload({
 
                 <button
                     type="submit"
-                    disabled={
-                        !selectedFile ||
-                        isUploading
-                    }
+                    disabled={!selectedFile || isUploading}
                     className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    {isUploading
-                        ? "Processing..."
-                        : "Upload & Process"}
+                    {isUploading ? "Processing..." : "Upload & Process"}
                 </button>
             </form>
 
-            {selectedFile && (
+            {isUploading && statusMessage && (
+                <p className="mt-3 text-sm font-medium text-indigo-600 animate-pulse">
+                    {statusMessage}
+                </p>
+            )}
+
+            {!isUploading && selectedFile && (
                 <p className="mt-3 text-sm text-gray-500">
                     Selected: {selectedFile.name}
                 </p>
