@@ -7,17 +7,24 @@ interface ReceiptCardProps {
     onDelete: (receiptId: number) => void;
 }
 
-function formatDate(
-    date: string | null
-): string {
-    if (!date) {
-        return "Unknown date";
-    }
-
-    const [year, month, day] =
-        date.split("-");
-
+function formatDate(date: string | null): string {
+    if (!date) return "Unknown date";
+    const [year, month, day] = date.split("-");
     return `${day}.${month}.${year}`;
+}
+
+function formatItemName(name: string): string {
+    if (!name) return "";
+    if (name.toLowerCase() === "pant") return "Deposit (Pant)";
+
+    return name
+        .toLowerCase()
+        .split(" ")
+        .map((word) => {
+            if (word.includes("0,5l") || word.includes("0,33l")) return word.toUpperCase();
+            return word.charAt(0).toUpperCase() + word.slice(1);
+        })
+        .join(" ");
 }
 
 export default function ReceiptCard({
@@ -27,90 +34,96 @@ export default function ReceiptCard({
                                         onDelete,
                                     }: ReceiptCardProps) {
     return (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md">
             <button
                 type="button"
                 onClick={onClick}
-                className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-gray-50"
+                className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-gray-50/80"
             >
                 <div className="flex items-center gap-3">
                     <strong className="font-semibold text-gray-900">
-                        {receipt.storeName}
+                        {receipt.storeName || "Store"}
                     </strong>
-
                     <span className="text-sm text-gray-500">
-                        {formatDate(
-                            receipt.receiptDate
-                        )}
+                        {formatDate(receipt.receiptDate)}
                     </span>
                 </div>
 
-                <span className="text-gray-400">
-                    {isSelected
-                        ? "▲"
-                        : "▼"}
-                </span>
+                <div className="flex items-center gap-4">
+                    {receipt.totalAmount !== null && (
+                        <span className="font-semibold text-gray-900">
+                            {receipt.totalAmount.toFixed(2)} kr
+                        </span>
+                    )}
+                    <span className="text-xs text-gray-400">
+                        {isSelected ? "▲" : "▼"}
+                    </span>
+                </div>
             </button>
 
             {isSelected && (
                 <div className="border-t border-gray-200 px-5 py-4">
-                    <h3 className="mb-3 font-semibold text-gray-900">
+                    <h3 className="mb-3 text-sm font-semibold text-gray-900">
                         Items
                     </h3>
 
-                    {receipt.items &&
-                    receipt.items.length > 0 ? (
-                        <ul className="space-y-2">
-                            {receipt.items.map(
-                                (item) => (
-                                    <li
-                                        key={item.id}
-                                        className="flex justify-between text-sm text-gray-600"
+                    {receipt.items && receipt.items.length > 0 ? (
+                        <div className="divide-y divide-gray-100 border-b border-gray-100 pb-2">
+                            {receipt.items.map((item, index) => {
+                                const isPant = item.name.toLowerCase().includes("pant");
+
+                                return (
+                                    <div
+                                        key={item.id || index}
+                                        className="flex items-center justify-between py-2 text-sm"
                                     >
-                                        <span>
-                                            <strong className="text-gray-900">
-                                                {item.name}
-                                            </strong>
+                                        <div className="flex items-center gap-2">
+                                            <span
+                                                className={
+                                                    isPant
+                                                        ? "text-gray-400"
+                                                        : "font-medium text-gray-900"
+                                                }
+                                            >
+                                                {formatItemName(item.name)}
+                                            </span>
 
-                                            {" × "}
+                                            {item.quantity > 1 && (
+                                                <span className="text-xs font-medium text-gray-500">
+                                                    × {item.quantity}
+                                                </span>
+                                            )}
+                                        </div>
 
-                                            {item.quantity}
+                                        <span
+                                            className={
+                                                isPant
+                                                    ? "text-gray-400"
+                                                    : "font-medium text-gray-900"
+                                            }
+                                        >
+                                            {item.price.toFixed(2)} kr
                                         </span>
-
-                                        <span>
-                                            {item.price.toFixed(
-                                                2
-                                            )}{" "}
-                                            kr
-                                        </span>
-                                    </li>
-                                )
-                            )}
-                        </ul>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     ) : (
-                        <p className="text-sm text-gray-500">
-                            No items found for
-                            this receipt.
+                        <p className="py-2 text-sm text-gray-500">
+                            No items found for this receipt.
                         </p>
                     )}
 
-                    {receipt.totalAmount !==
-                        null && (
-                            <div className="mt-4 border-t border-gray-100 pt-4">
-                                <div className="flex justify-between">
-                                <span className="font-semibold text-gray-900">
-                                    Total
-                                </span>
-
-                                    <span className="font-semibold text-gray-900">
-                                    {receipt.totalAmount.toFixed(
-                                        2
-                                    )}{" "}
-                                        kr
-                                </span>
-                                </div>
-                            </div>
-                        )}
+                    {receipt.totalAmount !== null && (
+                        <div className="mt-3 flex justify-between pt-2">
+                            <span className="font-semibold text-gray-900">
+                                Total
+                            </span>
+                            <span className="font-semibold text-gray-900">
+                                {receipt.totalAmount.toFixed(2)} kr
+                            </span>
+                        </div>
+                    )}
 
                     <div className="mt-5 flex justify-end border-t border-gray-100 pt-4">
                         <button
@@ -118,18 +131,15 @@ export default function ReceiptCard({
                             onClick={(event) => {
                                 event.stopPropagation();
 
-                                const confirmed =
-                                    window.confirm(
-                                        `Are you sure you want to delete the receipt from ${receipt.storeName}?`
-                                    );
+                                const confirmed = window.confirm(
+                                    `Are you sure you want to delete the receipt from ${receipt.storeName}?`
+                                );
 
                                 if (confirmed) {
-                                    onDelete(
-                                        receipt.id
-                                    );
+                                    onDelete(receipt.id);
                                 }
                             }}
-                            className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100"
+                            className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100"
                         >
                             Delete receipt
                         </button>
