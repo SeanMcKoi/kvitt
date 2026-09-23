@@ -13,7 +13,12 @@ public class DateParser {
     private static final Logger log =
             LoggerFactory.getLogger(DateParser.class);
 
-    public LocalDate parse(String text) {
+    public LocalDate parse(String rawText) {
+        if (rawText == null || rawText.isBlank()) {
+            return null;
+        }
+
+        String text = rawText.replaceAll("(\\d{1,2})[.,:](\\d{1,2})[.,:](\\d{2,4})", "$1.$2.$3");
 
         Matcher normalMatcher =
                 OcrPatterns.NORMAL_DATE.matcher(text);
