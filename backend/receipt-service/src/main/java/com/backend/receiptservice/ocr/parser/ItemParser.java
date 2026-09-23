@@ -7,10 +7,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class ItemParser {
 
@@ -19,97 +21,169 @@ public class ItemParser {
 
     private final ItemCategorizer categorizer;
 
+    private static final Pattern MULTIPLEX_PATTERN =
+            Pattern.compile("(?i)(?:[X×]\\s*(\\d{1,2})|(\\d{1,2})\\s*[X×]|(\\d{1,2})\\s*-?\\s*PK)");
+
     public ItemParser(ItemCategorizer categorizer) {
         this.categorizer = categorizer;
     }
 
     public List<ReceiptItem> parse(String text) {
 
-        List<ReceiptItem> items =
-                new ArrayList<>();
+        List<ReceiptItem> items = new ArrayList<>();
+        String[] lines = text.split("\\R");
 
-        for (String line : text.split("\\R")) {
+        for (int i = 0; i < lines.length; i++) {
 
-            String cleaned = line.trim();
+            String cleaned = lines[i].trim();
 
             if (cleaned.isBlank()) {
                 continue;
             }
 
-            String upper =
-                    cleaned.toUpperCase(Locale.ROOT);
+            String upper = cleaned.toUpperCase(Locale.ROOT);
 
-            // Weighted product detail
-            Matcher weightMatcher =
-                    OcrPatterns.WEIGHT_DETAIL.matcher(cleaned);
+            Matcher weightMatcher = OcrPatterns.WEIGHT_DETAIL.matcher(cleaned);
 
             if (weightMatcher.find()) {
-
-                updatePreviousItem(
-                        items,
-                        weightMatcher
-                );
-
+                updatePreviousItem(items, weightMatcher);
                 continue;
             }
 
-            // Metadata
             if (isMetadataLine(upper)) {
-
-                log.debug(
-                        "Ignoring receipt metadata line: {}",
-                        cleaned
-                );
-
+                log.debug("Ignoring receipt metadata line: {}", cleaned);
                 continue;
             }
 
-            // Price
-            Matcher amountMatcher =
-                    OcrPatterns.AMOUNT.matcher(cleaned);
+            Matcher amountMatcher = OcrPatterns.AMOUNT.matcher(cleaned);
 
             if (!amountMatcher.find()) {
                 continue;
             }
 
-            BigDecimal price =
-                    parseAmount(
-                            amountMatcher.group(1)
-                    );
+            BigDecimal price = parseAmount(amountMatcher.group(1));
 
             if (price == null) {
                 continue;
             }
 
-            String itemName =
-                    extractItemName(
-                            cleaned,
-                            amountMatcher
-                    );
+            String rawItemName = extractItemName(cleaned, amountMatcher);
 
-            if (!isValidItemName(itemName)) {
+            if (!isValidItemName(rawItemName)) {
                 continue;
             }
 
-            ReceiptItem item =
-                    new ReceiptItem();
+            BigDecimal nextLinePantQty = lookaheadPantQuantity(lines, i + 1);
 
-            item.setQuantity(BigDecimal.ONE);
-            item.setName(itemName);
+            BigDecimal quantity = extractQuantity(rawItemName, price, nextLinePantQty);
+            String cleanedItemName = cleanName(rawItemName);
+
+            ReceiptItem item = new ReceiptItem();
+
+            item.setQuantity(quantity);
+            item.setName(cleanedItemName);
             item.setPrice(price);
-            item.setCategory(
-                    categorizer.categorize(itemName)
-            );
+            item.setCategory(categorizer.categorize(cleanedItemName));
 
             items.add(item);
+
+            if (shouldAutoGeneratePant(cleanedItemName, quantity, nextLinePantQty)) {
+                ReceiptItem autoPant = new ReceiptItem();
+                autoPant.setQuantity(quantity);
+                autoPant.setName("Pant");
+                autoPant.setPrice(new BigDecimal("2.00").multiply(quantity));
+                autoPant.setCategory(categorizer.categorize("Pant"));
+                items.add(autoPant);
+                log.info("Auto-generated Pant for single item: {} (Qty: {})", cleanedItemName, quantity);
+            }
         }
 
-        log.info(
-                "OCR ITEMS FOUND: {}",
-                items.size()
-        );
+        log.info("OCR ITEMS FOUND: {}", items.size());
 
         return items;
+    }
+
+    private boolean shouldAutoGeneratePant(String itemName, BigDecimal quantity, BigDecimal nextLinePantQty) {
+        String upper = itemName.toUpperCase(Locale.ROOT);
+
+        if (upper.contains("PANT") || nextLinePantQty != null) {
+            return false;
+        }
+
+        boolean isPantableItem = upper.contains("BX") || upper.contains("BOKS")
+                || upper.contains("0,5L") || upper.contains("0,33L")
+                || upper.contains("FLASKE") || upper.contains("CAN");
+
+        return isPantableItem && quantity.compareTo(BigDecimal.ONE) == 0;
+    }
+
+    private BigDecimal lookaheadPantQuantity(String[] lines, int nextIndex) {
+        if (nextIndex >= lines.length) {
+            return null;
+        }
+
+        String nextLine = lines[nextIndex].trim().toUpperCase(Locale.ROOT);
+        if (nextLine.contains("PANT")) {
+            Matcher matcher = OcrPatterns.AMOUNT.matcher(nextLine);
+            if (matcher.find()) {
+                BigDecimal pantAmount = parseAmount(matcher.group(1));
+                if (pantAmount != null) {
+                    if (pantAmount.remainder(new BigDecimal("2.00")).compareTo(BigDecimal.ZERO) == 0) {
+                        return pantAmount.divide(new BigDecimal("2.00"), 0, RoundingMode.HALF_UP);
+                    } else if (pantAmount.remainder(new BigDecimal("3.00")).compareTo(BigDecimal.ZERO) == 0) {
+                        return pantAmount.divide(new BigDecimal("3.00"), 0, RoundingMode.HALF_UP);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private BigDecimal extractQuantity(String name, BigDecimal price, BigDecimal nextLinePantQty) {
+        String upper = name.toUpperCase(Locale.ROOT);
+
+        if (upper.contains("PANT")) {
+            if (price.remainder(new BigDecimal("2.00")).compareTo(BigDecimal.ZERO) == 0) {
+                return price.divide(new BigDecimal("2.00"), 0, RoundingMode.HALF_UP);
+            } else if (price.remainder(new BigDecimal("3.00")).compareTo(BigDecimal.ZERO) == 0) {
+                return price.divide(new BigDecimal("3.00"), 0, RoundingMode.HALF_UP);
+            }
+        }
+
+        if (nextLinePantQty != null && nextLinePantQty.compareTo(BigDecimal.ONE) > 0) {
+            return nextLinePantQty;
+        }
+
+        Matcher multiMatcher = MULTIPLEX_PATTERN.matcher(name);
+        if (multiMatcher.find()) {
+            String qtyStr = multiMatcher.group(1) != null ? multiMatcher.group(1)
+                    : (multiMatcher.group(2) != null ? multiMatcher.group(2) : multiMatcher.group(3));
+            try {
+                return new BigDecimal(qtyStr);
+            } catch (NumberFormatException ignored) {}
+        }
+
+        if ((upper.contains("BX") || upper.contains("LITE") || upper.contains("ØL") || upper.contains("PILS"))
+                && price.compareTo(new BigDecimal("120.00")) > 0) {
+
+            BigDecimal estimatedSinglePrice = price.divide(new BigDecimal("6"), 2, RoundingMode.HALF_UP);
+            if (estimatedSinglePrice.compareTo(new BigDecimal("20.00")) >= 0
+                    && estimatedSinglePrice.compareTo(new BigDecimal("45.00")) <= 0) {
+                return new BigDecimal("6");
+            }
+        }
+
+        return BigDecimal.ONE;
+    }
+
+    private String cleanName(String name) {
+        String cleaned = name;
+
+        cleaned = cleaned.replaceAll("^[\\(\\)\\[\\]\\:\\!\\|\\;\\'\\/\\>\\<\\.\\,\\-\\+j\\s0-9]+", "");
+
+        cleaned = MULTIPLEX_PATTERN.matcher(cleaned).replaceAll("");
+
+        return cleaned.replaceAll("\\s+", " ").trim();
     }
 
     private void updatePreviousItem(
@@ -121,19 +195,13 @@ public class ItemParser {
             return;
         }
 
-        BigDecimal quantity =
-                parseQuantity(
-                        matcher.group(1)
-                );
+        BigDecimal quantity = parseQuantity(matcher.group(1));
 
-        if (quantity == null
-                || quantity.compareTo(BigDecimal.ZERO) <= 0) {
+        if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
 
-        ReceiptItem previousItem =
-                items.get(items.size() - 1);
-
+        ReceiptItem previousItem = items.get(items.size() - 1);
         previousItem.setQuantity(quantity);
 
         log.debug(
@@ -148,60 +216,31 @@ public class ItemParser {
             Matcher amountMatcher
     ) {
 
-        String itemName =
-                line.substring(
-                        0,
-                        amountMatcher.start()
-                );
+        String itemName = line.substring(0, amountMatcher.start());
 
-        itemName =
-                itemName
-                        .replaceFirst(
-                                "^\\s*[-—–|]+\\s*",
-                                ""
-                        )
-                        .replaceFirst(
-                                "^\\s*[A-Za-z0-9ÆØÅæøå]{1,2}\\s*[-—–|]\\s*",
-                                ""
-                        )
-                        .replaceFirst(
-                                "^\\s*[A-Za-z0-9ÆØÅæøå]{1,2}\\s+",
-                                ""
-                        )
-                        .trim();
+        itemName = itemName.replaceAll("^[\\:\\!\\|\\;\\'\\/\\>\\<\\.\\,\\-\\+j\\s]+", "");
 
-        // Remove VAT information
-        itemName =
-                itemName
-                        .replaceFirst(
-                                "(?i)\\s*[-—–]?\\s*(?:15|25)\\s*%?\\s*$",
-                                ""
-                        )
-                        .replaceFirst(
-                                "(?i)\\s*[-—–]?\\s*(?:15|25)2\\s*$",
-                                ""
-                        )
-                        .trim();
+        itemName = itemName.replaceAll("^(?:[a-zA-Z]\\s+)+", "");
 
-        return itemName
-                .replaceAll("\\s+", " ")
+        itemName = itemName
+                .replaceFirst("(?i)\\s*[-—–]?\\s*(?:0|15|25)\\s*%?\\s*$", "")
+                .replaceFirst("(?i)\\s*[-—–]?\\s*(?:0|15|25)2\\s*$", "")
                 .trim();
+
+        return itemName.replaceAll("\\s+", " ").trim();
     }
 
     private boolean isValidItemName(String itemName) {
 
-        if (itemName.length() < 3) {
+        if (itemName.length() < 2) {
             return false;
         }
 
-        if (!itemName.matches(
-                ".*[A-Za-zÆØÅæøå].*"
-        )) {
+        if (!itemName.matches(".*[A-Za-zÆØÅæøå].*")) {
             return false;
         }
 
-        String upper =
-                itemName.toUpperCase(Locale.ROOT);
+        String upper = itemName.toUpperCase(Locale.ROOT);
 
         return !isMetadataLikeItem(upper);
     }
@@ -209,6 +248,10 @@ public class ItemParser {
     private boolean isMetadataLine(String upper) {
 
         return upper.contains("SUM ")
+                || upper.contains("SUM\t")
+                || upper.startsWith("SUM")
+                || upper.contains("TOTAL")
+                || upper.contains("AMOUNT")
                 || upper.contains("BANK")
                 || upper.contains("TRUMF")
                 || upper.contains("BETALING")
@@ -222,7 +265,14 @@ public class ItemParser {
                 || upper.contains("SALGSKVITTERING")
                 || upper.contains("SUBTOTA")
                 || upper.contains("SUBTOTAL")
-                || upper.contains("GRUNNLAG");
+                || upper.contains("GRUNNLAG")
+                || upper.contains("PURCHASE")
+                || upper.contains("APPROVED")
+                || upper.contains("VELKOMMEN")
+                || upper.contains("HANDEL")
+                || upper.contains("CONTACTLESS")
+                || upper.contains("MASTERCARD")
+                || upper.contains("VISA");
     }
 
     private boolean isMetadataLikeItem(String upper) {
@@ -237,9 +287,15 @@ public class ItemParser {
                 || upper.contains("TRUMF")
                 || upper.contains("MVA")
                 || upper.contains("SUM")
+                || upper.contains("TOTAL")
+                || upper.contains("AMOUNT")
                 || upper.contains("SUBTOTA")
                 || upper.contains("SUBTOTAL")
-                || upper.contains("GRUNNLAG");
+                || upper.contains("GRUNNLAG")
+                || upper.contains("PURCHASE")
+                || upper.contains("APPROVED")
+                || upper.contains("VELKOMMEN")
+                || upper.contains("HANDEL");
     }
 
     private BigDecimal parseQuantity(String value) {
@@ -249,20 +305,9 @@ public class ItemParser {
         }
 
         try {
-
-            return new BigDecimal(
-                    value
-                            .trim()
-                            .replace(",", ".")
-            );
-
+            return new BigDecimal(value.trim().replace(",", "."));
         } catch (NumberFormatException e) {
-
-            log.warn(
-                    "Could not parse quantity: '{}'",
-                    value
-            );
-
+            log.warn("Could not parse quantity: '{}'", value);
             return null;
         }
     }
@@ -274,63 +319,28 @@ public class ItemParser {
         }
 
         try {
+            String normalized = value.trim().replace(" ", "");
 
-            String normalized =
-                    value
-                            .trim()
-                            .replace(" ", "");
-
-            if (normalized.contains(",")
-                    && normalized.contains(".")) {
-
-                if (normalized.lastIndexOf(',')
-                        > normalized.lastIndexOf('.')) {
-
-                    normalized =
-                            normalized
-                                    .replace(".", "")
-                                    .replace(",", ".");
-
+            if (normalized.contains(",") && normalized.contains(".")) {
+                if (normalized.lastIndexOf(',') > normalized.lastIndexOf('.')) {
+                    normalized = normalized.replace(".", "").replace(",", ".");
                 } else {
-
-                    normalized =
-                            normalized.replace(",", "");
+                    normalized = normalized.replace(",", "");
                 }
-
             } else if (normalized.contains(",")) {
-
-                normalized =
-                        normalized.replace(",", ".");
-
+                normalized = normalized.replace(",", ".");
             } else if (normalized.contains(".")) {
-
-                int decimalPosition =
-                        normalized.lastIndexOf('.');
-
-                int digitsAfterDecimal =
-                        normalized.length()
-                                - decimalPosition
-                                - 1;
-
+                int decimalPosition = normalized.lastIndexOf('.');
+                int digitsAfterDecimal = normalized.length() - decimalPosition - 1;
                 if (digitsAfterDecimal != 2) {
-
-                    normalized =
-                            normalized.replace(
-                                    ".",
-                                    ""
-                            );
+                    normalized = normalized.replace(".", "");
                 }
             }
 
             return new BigDecimal(normalized);
 
         } catch (NumberFormatException e) {
-
-            log.warn(
-                    "Could not parse amount: '{}'",
-                    value
-            );
-
+            log.warn("Could not parse amount: '{}'", value);
             return null;
         }
     }
