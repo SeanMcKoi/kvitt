@@ -14,19 +14,19 @@ public class GatewayConfig {
 
                 .route("auth-service", route -> route
                         .path("/api/auth/**")
-                        .uri("http://auth-service:8081"))
+                        .uri("lb://auth-service"))
 
                 .route("receipt-service", route -> route
                         .path("/api/receipts/**")
-                        .uri("http://receipt-service:8082"))
+                        .uri("lb://receipt-service"))
 
                 .route("analytics-service", route -> route
                         .path("/api/analytics/**")
-                        .uri("http://analytics-service:8083"))
+                        .uri("lb://analytics-service"))
 
                 .route("budget-service", route -> route
                         .path("/api/budget/**")
-                        .uri("http://budget-service:8084"))
+                        .uri("lb://budget-service"))
 
                 .build();
     }

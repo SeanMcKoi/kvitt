@@ -13,10 +13,10 @@ echo "=== 🐳 Starting Microservices in Docker ==="
 cd "$PROJECT_ROOT/backend/Docker"
 docker compose -f compose.yml up -d --build
 
-echo "=== ⚡ Starting Local Frontend (Vite) ==="
+echo "=== Starting Local Frontend (Vite) ==="
 cd "$PROJECT_ROOT/frontend"
 npm run dev &
 
-echo "=== 📜 Attaching to API Gateway Logs (Ctrl+C to detach) ==="
+echo "=== Attaching to API Gateway Logs (Ctrl+C to detach) ==="
 cd "$PROJECT_ROOT/backend/Docker"
 docker compose -f compose.yml logs -f api-gateway

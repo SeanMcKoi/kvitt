@@ -13,10 +13,10 @@ echo "=== 🐳 Starting Monolith in Docker ==="
 cd "$PROJECT_ROOT/backend/Docker"
 docker compose -f compose-mono.yml up -d --build
 
-echo "=== ⚡ Starting Local Frontend (Vite) ==="
+echo "=== Starting Local Frontend (Vite) ==="
 cd "$PROJECT_ROOT/frontend"
 npm run dev &
 
-echo "=== 📜 Attaching to Monolith Logs (Ctrl+C to detach) ==="
+echo "=== Attaching to Monolith Logs (Ctrl+C to detach) ==="
 cd "$PROJECT_ROOT/backend/Docker"
 docker compose -f compose-mono.yml logs -f backend

@@ -1,20 +1,22 @@
-# Build
+# Build Stage
 FROM maven:3.9.6-eclipse-temurin-21 AS build
 
 WORKDIR /app
 
-COPY pom.xml .
-
+# 1. Build and install the shared library dependency (kvitt-events)
 COPY kvitt-events/pom.xml kvitt-events/
 COPY kvitt-events/src kvitt-events/src
+RUN mvn clean install -f kvitt-events/pom.xml -DskipTests
 
+# 2. Copy POM and pre-fetch third-party dependencies (cached unless pom.xml changes)
 COPY receipt-service/pom.xml receipt-service/
+RUN mvn -f receipt-service/pom.xml dependency:go-offline -DexcludeGroupIds=com.backend
+
+# 3. Copy source code and package application
 COPY receipt-service/src receipt-service/src
+RUN mvn clean package -f receipt-service/pom.xml -Dmaven.test.skip=true
 
-RUN mvn clean package -DskipTests -pl receipt-service -am
-
-
-# Run
+# Run Stage
 FROM eclipse-temurin:21-jre
 
 # Install native Tesseract dependencies
