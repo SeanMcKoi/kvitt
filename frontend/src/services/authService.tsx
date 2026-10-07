@@ -34,13 +34,11 @@ export async function login(
 
     const data: LoginResponse = await response.json();
 
-    // Create User object from backend response
     const user: User = {
         id: data.id,
         email: data.email,
     };
 
-    // Persist authentication
     localStorage.setItem(TOKEN_KEY, data.token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
 
@@ -51,7 +49,7 @@ export async function register(
     email: string,
     password: string
 ): Promise<void> {
-    const response = await fetch(`${API_URL}/users`, {
+    const response = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
