@@ -2,29 +2,20 @@ FROM maven:3.9.6-eclipse-temurin-21-alpine AS build
 
 WORKDIR /build
 
-# Build from the reactor root: this module depends on the shared kvitt-events
-# contract, which is a sibling module rather than a published artifact.
-# Every module the aggregator declares must be present, or Maven fails building
-# the reactor graph even though -pl trims the build down to one module.
-COPY pom.xml .
-COPY kvitt-events/pom.xml       kvitt-events/
-COPY kvitt-monolith/pom.xml     kvitt-monolith/
-COPY auth-service/pom.xml       auth-service/
-COPY receipt-service/pom.xml    receipt-service/
-COPY analytics-service/pom.xml  analytics-service/
-COPY budget-service/pom.xml     budget-service/
-COPY api-gateway/pom.xml        api-gateway/
-
-# Cache third-party dependencies in their own layer, so a source-only change
-# does not re-download them. Reactor-internal artifacts are excluded because
-# they are built below rather than downloaded.
-RUN mvn -B -pl budget-service -am dependency:go-offline -DexcludeGroupIds=com.backend
-
+# 1. Copy and install the shared library dependency (kvitt-events) first
+COPY kvitt-events/pom.xml kvitt-events/
 COPY kvitt-events/src kvitt-events/src
+RUN mvn -B clean install -f kvitt-events/pom.xml -DskipTests
+
+# 2. Copy budget-service files and cache third-party dependencies
+COPY budget-service/pom.xml budget-service/
+RUN mvn -B -f budget-service/pom.xml dependency:go-offline
+
+# 3. Copy budget-service source code and package the application
 COPY budget-service/src budget-service/src
+RUN mvn -B -f budget-service/pom.xml clean package -DskipTests
 
-RUN mvn -B -pl budget-service -am clean package -DskipTests
-
+# Run Stage
 FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app

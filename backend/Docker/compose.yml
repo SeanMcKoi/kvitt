@@ -1,13 +1,22 @@
 services:
 
+  consul:
+    image: hashicorp/consul:1.18
+    container_name: kvitt-consul
+    ports:
+      - "8500:8500"
+      - "8600:8600/udp"
+    command: "agent -server -ui -node=server-1 -bootstrap-expect=1 -client=0.0.0.0"
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+
   kafka:
     image: apache/kafka:4.1.0
     container_name: kafka
     ports:
-      # Two listeners: KAFKA_ADVERTISED_LISTENERS is what the broker hands back to
-      # clients during metadata discovery, so containers must be told "kafka:9092"
-      # while anything on the host must be told "localhost:29092". One listener
-      # cannot serve both.
       - "9092:9092"     # INTERNAL - container to container
       - "29092:29092"   # EXTERNAL - host, IDE, CLI
     environment:
@@ -35,16 +44,24 @@ services:
 
   api-gateway:
     build:
-      context: ../api-gateway
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: api-gateway/Dockerfile
     container_name: api-gateway
     depends_on:
-      - auth-service
-      - receipt-service
-      - analytics-service
-      - budget-service
+      consul:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      receipt-service:
+        condition: service_started
+      analytics-service:
+        condition: service_started
+      budget-service:
+        condition: service_started
     ports:
       - "8080:8080"
+    environment:
+      CONSUL_HOST: kvitt-consul
 
   auth-db:
     image: postgres:17
@@ -60,14 +77,19 @@ services:
 
   auth-service:
     build:
-      context: ../auth-service
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: auth-service/Dockerfile
     container_name: auth-service
     depends_on:
-      - auth-db
+      consul:
+        condition: service_healthy
+      auth-db:
+        condition: service_started
     ports:
       - "8081:8081"
     environment:
+      CONSUL_HOST: kvitt-consul
+      DB_HOST: auth-db
       SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/auth_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
@@ -89,12 +111,13 @@ services:
       - receipt-db-data:/var/lib/postgresql/data
 
   receipt-service:
-    # Builds from the backend root because it depends on the shared kvitt-events module.
     build:
       context: ..
       dockerfile: receipt-service/Dockerfile
     container_name: receipt-service
     depends_on:
+      consul:
+        condition: service_healthy
       receipt-db:
         condition: service_started
       kafka:
@@ -102,6 +125,8 @@ services:
     ports:
       - "8082:8082"
     environment:
+      CONSUL_HOST: kvitt-consul
+      DB_HOST: receipt-db
       SPRING_PROFILES_ACTIVE: kafka
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://receipt-db:5432/receipt_db
@@ -128,6 +153,8 @@ services:
       dockerfile: analytics-service/Dockerfile
     container_name: analytics-service
     depends_on:
+      consul:
+        condition: service_healthy
       analytics-db:
         condition: service_started
       kafka:
@@ -135,6 +162,8 @@ services:
     ports:
       - "8083:8083"
     environment:
+      CONSUL_HOST: kvitt-consul
+      DB_HOST: analytics-db
       SPRING_PROFILES_ACTIVE: kafka
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SPRING_DATASOURCE_URL: jdbc:postgresql://analytics-db:5432/analytics_db
@@ -161,6 +190,8 @@ services:
       dockerfile: budget-service/Dockerfile
     container_name: budget-service
     depends_on:
+      consul:
+        condition: service_healthy
       budget-db:
         condition: service_started
       kafka:
@@ -168,10 +199,11 @@ services:
     ports:
       - "8084:8084"
     environment:
+      CONSUL_HOST: kvitt-consul
       SPRING_PROFILES_ACTIVE: kafka
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       DB_HOST: budget-db
-      DB_PORT: 5432          # container-internal port, not the 5436 host mapping
+      DB_PORT: 5432
       DB_NAME: budget_db
       DB_USERNAME: postgres
       DB_PASSWORD: postgres

@@ -4,30 +4,42 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.backend</groupId>
-        <artifactId>kvitt</artifactId>
-        <version>0.0.1-SNAPSHOT</version>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.1</version>
+        <relativePath/>
     </parent>
 
+    <groupId>com.backend</groupId>
     <artifactId>kvitt-events</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
     <packaging>jar</packaging>
+
     <name>kvitt-events</name>
     <description>Shared event contract for the kvitt microservices</description>
 
-    <!--
-        This module is a plain library, not an application. Do not add
-        spring-boot-maven-plugin: the repackage goal moves classes under
-        BOOT-INF/classes, and dependent services then fail to resolve
-        ReceiptEvent at compile time.
+    <properties>
+        <java.version>21</java.version>
+    </properties>
 
-        Deliberately free of Spring and Jackson so the contract can never drag
-        a version conflict into the services that consume it.
-    -->
     <dependencies>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <scope>provided</scope>
+            <optional>true</optional>
         </dependency>
     </dependencies>
+
+    <!--
+        Plain library configuration: DO NOT add spring-boot-maven-plugin.
+        It must build as a standard library JAR so other microservices can import its classes.
+    -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

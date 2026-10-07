@@ -5,7 +5,7 @@ echo "🛑 Stopping and removing Docker containers..."
 cd "$PROJECT_ROOT/backend/Docker"
 docker compose down
 
-echo "🧹 Clearing and releasing development network ports..."
+echo "Clearing and releasing development network ports..."
 # Kills local Vite servers (5173/5174) and any stuck Spring instances (8080)
 kill -9 $(lsof -t -i:8080,5173,5174) 2>/dev/null
 

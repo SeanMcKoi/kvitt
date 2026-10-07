@@ -2,29 +2,20 @@ FROM maven:3.9.6-eclipse-temurin-21-alpine AS build
 
 WORKDIR /build
 
-# Root Maven project
-COPY pom.xml .
-
-# Reactor modules needed to build receipt-service
-COPY kvitt-events/pom.xml       kvitt-events/
-COPY kvitt-monolith/pom.xml     kvitt-monolith/
-COPY auth-service/pom.xml       auth-service/
-COPY receipt-service/pom.xml    receipt-service/
-COPY analytics-service/pom.xml  analytics-service/
-COPY budget-service/pom.xml     budget-service/
-COPY api-gateway/pom.xml        api-gateway/
-
-# Cache third-party dependencies
-RUN mvn -B -pl receipt-service -am dependency:go-offline -DexcludeGroupIds=com.backend
-
-# Source code
+# 1. Copy and install the shared library dependency (kvitt-events) first
+COPY kvitt-events/pom.xml kvitt-events/
 COPY kvitt-events/src kvitt-events/src
+RUN mvn -B clean install -f kvitt-events/pom.xml -DskipTests
+
+# 2. Copy receipt-service files and cache third-party dependencies
+COPY receipt-service/pom.xml receipt-service/
+RUN mvn -B -f receipt-service/pom.xml dependency:go-offline
+
+# 3. Copy receipt-service source code and package the application
 COPY receipt-service/src receipt-service/src
+RUN mvn -B -f receipt-service/pom.xml clean package -DskipTests
 
-# Build receipt-service and its reactor dependencies
-RUN mvn -B -pl receipt-service -am clean package -DskipTests
-
-
+# Run Stage
 FROM eclipse-temurin:21-jre-alpine
 
 # Install Tesseract and Norwegian/English language data
