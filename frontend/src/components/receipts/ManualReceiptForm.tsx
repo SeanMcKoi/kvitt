@@ -21,10 +21,10 @@ interface ManualReceiptItem {
 }
 
 export default function ManualReceiptForm({
-    userId,
-    token,
-    onReceiptAdded,
-}: ManualReceiptFormProps) {
+                                              userId,
+                                              token,
+                                              onReceiptAdded,
+                                          }: ManualReceiptFormProps) {
     const [storeName, setStoreName] =
         useState("");
 
@@ -46,22 +46,26 @@ export default function ManualReceiptForm({
         field: keyof ManualReceiptItem,
         value: string
     ) => {
-        setItems((currentItems) =>
-            currentItems.map((item, itemIndex) => {
-                if (itemIndex !== index) {
-                    return item;
-                }
+        setItems((current) =>
+            current.map((item, i) => {
+                if (i !== index) return item;
 
-                if (field === "name") {
-                    return {
-                        ...item,
-                        name: value,
-                    };
+                if (
+                    field === "price" &&
+                    value.length > 1 &&
+                    value.startsWith("0")
+                ) {
+                    value = value.replace(/^0+/, "");
                 }
 
                 return {
                     ...item,
-                    [field]: Number(value),
+                    [field]:
+                        field === "name"
+                            ? value
+                            : value === ""
+                                ? 0
+                                : Number(value),
                 };
             })
         );
@@ -85,6 +89,50 @@ export default function ManualReceiptForm({
                     itemIndex !== index
             )
         );
+    };
+
+    const handleFormKeyDown = (
+        event: React.KeyboardEvent<HTMLFormElement>
+    ) => {
+        if (event.key === "Enter" && event.shiftKey) {
+            event.preventDefault();
+            event.currentTarget.requestSubmit();
+        }
+    };
+
+    const handleFieldKeyDown = (
+        event: React.KeyboardEvent<HTMLInputElement>,
+        index: number,
+        field: "store" | "name" | "quantity" | "price"
+    ) => {
+        if (event.key !== "Enter" || event.shiftKey) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (field === "store") {
+            document.getElementById("item-name-0")?.focus();
+            return;
+        }
+
+        if (field === "name") {
+            document.getElementById(`item-quantity-${index}`)?.focus();
+            return;
+        }
+
+        if (field === "quantity") {
+            document.getElementById(`item-price-${index}`)?.focus();
+            return;
+        }
+
+        addItem();
+
+        setTimeout(() => {
+            document
+                .getElementById(`item-name-${index + 1}`)
+                ?.focus();
+        }, 0);
     };
 
     const calculateTotal = () => {
@@ -119,7 +167,7 @@ export default function ManualReceiptForm({
             (item) =>
                 !item.name.trim() ||
                 item.quantity <= 0 ||
-                item.price < 0
+                item.price <= 0
         );
 
         if (hasInvalidItem) {
@@ -186,10 +234,9 @@ export default function ManualReceiptForm({
 
             <form
                 onSubmit={handleSubmit}
+                onKeyDown={handleFormKeyDown}
                 className="space-y-6"
             >
-                {/* Store */}
-
                 <div>
                     <label
                         htmlFor="store-name"
@@ -210,11 +257,16 @@ export default function ManualReceiptForm({
                                 event.target.value
                             )
                         }
+                        onKeyDown={(event) =>
+                            handleFieldKeyDown(
+                                event,
+                                0,
+                                "store"
+                            )
+                        }
                         className="w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                     />
                 </div>
-
-                {/* Items */}
 
                 <div>
                     <div className="mb-3 flex items-center justify-between">
@@ -240,14 +292,13 @@ export default function ManualReceiptForm({
                                     className="rounded-lg border border-gray-200 bg-gray-50 p-3"
                                 >
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_100px_120px_auto] sm:items-end">
-                                        {/* Name */}
-
                                         <div>
                                             <label className="mb-1 block text-xs font-medium text-gray-500">
                                                 Item
                                             </label>
 
                                             <input
+                                                id={`item-name-${index}`}
                                                 type="text"
                                                 placeholder="e.g. Milk"
                                                 value={
@@ -268,11 +319,18 @@ export default function ManualReceiptForm({
                                                             .value
                                                     )
                                                 }
+                                                onKeyDown={(
+                                                    event
+                                                ) =>
+                                                    handleFieldKeyDown(
+                                                        event,
+                                                        index,
+                                                        "name"
+                                                    )
+                                                }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                                             />
                                         </div>
-
-                                        {/* Quantity */}
 
                                         <div>
                                             <label className="mb-1 block text-xs font-medium text-gray-500">
@@ -280,6 +338,7 @@ export default function ManualReceiptForm({
                                             </label>
 
                                             <input
+                                                id={`item-quantity-${index}`}
                                                 type="number"
                                                 min="1"
                                                 step="1"
@@ -301,11 +360,18 @@ export default function ManualReceiptForm({
                                                             .value
                                                     )
                                                 }
+                                                onKeyDown={(
+                                                    event
+                                                ) =>
+                                                    handleFieldKeyDown(
+                                                        event,
+                                                        index,
+                                                        "quantity"
+                                                    )
+                                                }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                                             />
                                         </div>
-
-                                        {/* Price */}
 
                                         <div>
                                             <label className="mb-1 block text-xs font-medium text-gray-500">
@@ -314,8 +380,9 @@ export default function ManualReceiptForm({
 
                                             <div className="relative">
                                                 <input
+                                                    id={`item-price-${index}`}
                                                     type="number"
-                                                    min="0"
+                                                    min="0.01"
                                                     step="0.01"
                                                     value={
                                                         item.price
@@ -324,6 +391,15 @@ export default function ManualReceiptForm({
                                                     disabled={
                                                         isSaving
                                                     }
+                                                    onFocus={(event) => {
+                                                        if (
+                                                            items[index].price ===
+                                                            0
+                                                        ) {
+                                                            event.target.value =
+                                                                "";
+                                                        }
+                                                    }}
                                                     onChange={(
                                                         event
                                                     ) =>
@@ -335,6 +411,15 @@ export default function ManualReceiptForm({
                                                                 .value
                                                         )
                                                     }
+                                                    onKeyDown={(
+                                                        event
+                                                    ) =>
+                                                        handleFieldKeyDown(
+                                                            event,
+                                                            index,
+                                                            "price"
+                                                        )
+                                                    }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 pr-10 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                                                 />
 
@@ -343,8 +428,6 @@ export default function ManualReceiptForm({
                                                 </span>
                                             </div>
                                         </div>
-
-                                        {/* Remove */}
 
                                         <button
                                             type="button"
@@ -356,15 +439,13 @@ export default function ManualReceiptForm({
                                             disabled={
                                                 isSaving ||
                                                 items.length ===
-                                                    1
+                                                1
                                             }
                                             className="w-auto px-3 py-2.5 text-sm font-medium text-red-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
                                         >
                                             Remove
                                         </button>
                                     </div>
-
-                                    {/* Item subtotal */}
 
                                     <div className="mt-3 flex justify-end border-t border-gray-200 pt-3">
                                         <span className="text-sm text-gray-500">
@@ -387,8 +468,6 @@ export default function ManualReceiptForm({
                     </div>
                 </div>
 
-                {/* Total */}
-
                 <div className="rounded-xl bg-gray-50 p-5">
                     <div className="flex items-center justify-between">
                         <span className="text-base font-medium text-gray-600">
@@ -400,8 +479,6 @@ export default function ManualReceiptForm({
                         </span>
                     </div>
                 </div>
-
-                {/* Submit */}
 
                 <button
                     type="submit"
