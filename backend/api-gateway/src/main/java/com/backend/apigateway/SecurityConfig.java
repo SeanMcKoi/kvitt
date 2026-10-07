@@ -19,6 +19,7 @@ public class SecurityConfig {
                         // Explicitly permit CORS preflight OPTIONS requests
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/api/auth/**").permitAll()
+                        .pathMatchers("/actuator/health", "/actuator/**").permitAll()
                         .anyExchange().authenticated()
                 )
                 .build();
