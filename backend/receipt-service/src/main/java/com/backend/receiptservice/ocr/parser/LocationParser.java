@@ -4,7 +4,6 @@ import com.backend.receiptservice.ocr.OcrPatterns;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 
@@ -13,26 +12,10 @@ public class LocationParser {
     private static final Logger log =
             LoggerFactory.getLogger(LocationParser.class);
 
-    private static final List<String> MERCHANTS = List.of(
-            "KIWI",
-            "REMA 1000",
-            "REMA",
-            "MENY",
-            "COOP MEGA",
-            "COOP",
-            "BUNNPRIS",
-            "EUROPRIS",
-            "SPAR",
-            "JOKER",
-            "EXTRA",
-            "INNOM"
-    );
-
     public String parse(String text) {
 
         String[] lines = text.split("\\R");
 
-        // First try street + house number.
         for (String rawLine : lines) {
 
             String line = rawLine.trim();
@@ -70,7 +53,6 @@ public class LocationParser {
             }
         }
 
-        // Then try street without house number.
         for (String rawLine : lines) {
 
             String line = rawLine.trim();
@@ -125,8 +107,8 @@ public class LocationParser {
         String upper =
                 line.toUpperCase(Locale.ROOT);
 
-        for (String merchant : MERCHANTS) {
-            if (upper.contains(merchant)) {
+        for (Merchants merchant : Merchants.values()) {
+            if (upper.contains(merchant.getValue().toUpperCase(Locale.ROOT))) {
                 return true;
             }
         }

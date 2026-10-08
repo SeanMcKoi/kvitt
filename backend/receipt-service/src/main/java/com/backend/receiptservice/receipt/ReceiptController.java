@@ -2,6 +2,7 @@ package com.backend.receiptservice.receipt;
 
 import com.backend.receiptservice.ocr.OcrService;
 import com.backend.receiptservice.ocr.model.OcrResponse;
+import com.backend.receiptservice.ocr.parser.Merchants;
 import com.backend.receiptservice.receipt.dto.ReceiptCreateDto;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -44,7 +46,6 @@ public class ReceiptController {
                     )
             )
             @RequestParam("file") MultipartFile file,
-
             @RequestHeader("X-User-Id") Long userId
     ) {
         try {
@@ -77,18 +78,13 @@ public class ReceiptController {
                 );
             }
 
-            Receipt saved =
-                    receiptService.createReceipt(
-                            receipt,
-                            userId
-                    );
+            receipt.setUserId(userId);
 
             return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(saved);
+                    .status(HttpStatus.OK)
+                    .body(receipt);
 
         } catch (Exception e) {
-
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .build();
@@ -100,7 +96,6 @@ public class ReceiptController {
             @RequestBody ReceiptCreateDto dto,
             @RequestHeader("X-User-Id") Long userId
     ) {
-
         Receipt receipt =
                 convertToEntity(dto);
 
@@ -119,10 +114,19 @@ public class ReceiptController {
     public ResponseEntity<List<Receipt>> getReceipts(
             @RequestHeader("X-User-Id") Long userId
     ) {
-
         return ResponseEntity.ok(
                 receiptService.getReceiptsByUserId(userId)
         );
+    }
+
+    @GetMapping("/merchants")
+    public ResponseEntity<List<String>> getMerchants() {
+        List<String> merchants =
+                Arrays.stream(Merchants.values())
+                        .map(Merchants::getValue)
+                        .collect(Collectors.toList());
+
+        return ResponseEntity.ok(merchants);
     }
 
     @GetMapping("/{id}")
@@ -130,7 +134,6 @@ public class ReceiptController {
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long userId
     ) {
-
         return ResponseEntity.ok(
                 receiptService.getReceiptById(
                         id,
@@ -145,7 +148,6 @@ public class ReceiptController {
             @RequestBody ReceiptCreateDto dto,
             @RequestHeader("X-User-Id") Long userId
     ) {
-
         Receipt updatedReceipt =
                 convertToEntity(dto);
 
@@ -164,7 +166,6 @@ public class ReceiptController {
             @PathVariable Long id,
             @RequestHeader("X-User-Id") Long userId
     ) {
-
         receiptService.deleteReceipt(
                 id,
                 userId
@@ -178,7 +179,6 @@ public class ReceiptController {
     private Receipt convertToEntity(
             ReceiptCreateDto dto
     ) {
-
         Receipt receipt = new Receipt();
 
         receipt.setStoreName(

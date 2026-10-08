@@ -7,13 +7,13 @@ import type { Receipt } from "../../types/receipt";
 interface ReceiptUploadProps {
     userId: number;
     token: string;
-    onReceiptAdded: (receipt: Receipt) => void;
+    onReceiptProcessed: (receipt: Receipt) => void;
 }
 
 export default function ReceiptUpload({
                                           userId,
                                           token,
-                                          onReceiptAdded,
+                                          onReceiptProcessed,
                                       }: ReceiptUploadProps) {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isUploading, setIsUploading] = useState(false);
@@ -38,7 +38,9 @@ export default function ReceiptUpload({
             return file;
         }
 
-        setStatusMessage("Converting iPhone HEIC image to JPG...");
+        setStatusMessage(
+            "Converting iPhone HEIC image to JPG..."
+        );
 
         const convertedBlob = await heic2any({
             blob: file,
@@ -52,8 +54,13 @@ export default function ReceiptUpload({
 
         return new File(
             [singleBlob],
-            file.name.replace(/\.(heic|heif)$/i, ".jpg"),
-            { type: "image/jpeg" }
+            file.name.replace(
+                /\.(heic|heif)$/i,
+                ".jpg"
+            ),
+            {
+                type: "image/jpeg",
+            }
         );
     };
 
@@ -70,30 +77,42 @@ export default function ReceiptUpload({
         setIsUploading(true);
 
         try {
-            const fileToUpload = await processImageFile(selectedFile);
+            const fileToUpload =
+                await processImageFile(selectedFile);
 
-            setStatusMessage("Processing receipt with OCR...");
-            const newReceipt = await uploadReceipt(
-                fileToUpload,
-                userId,
-                token
+            setStatusMessage(
+                "Processing receipt with OCR..."
             );
 
-            onReceiptAdded(newReceipt);
+            const ocrReceipt =
+                await uploadReceipt(
+                    fileToUpload,
+                    userId,
+                    token
+                );
+
+            // The OCR result is NOT saved yet.
+            // Send it to the parent so the edit/confirmation
+            // popup can be shown first.
+            onReceiptProcessed(ocrReceipt);
+
             setSelectedFile(null);
 
             if (fileInputRef.current) {
                 fileInputRef.current.value = "";
             }
-
-            alert("Receipt processed successfully!");
         } catch (error) {
-            console.error("Image upload/conversion error:", error);
+            console.error(
+                "Image upload/conversion error:",
+                error
+            );
 
             if (error instanceof Error) {
                 alert(error.message);
             } else {
-                alert("Failed to upload receipt image.");
+                alert(
+                    "Failed to upload receipt image."
+                );
             }
         } finally {
             setIsUploading(false);
@@ -122,15 +141,20 @@ export default function ReceiptUpload({
 
                 <button
                     type="submit"
-                    disabled={!selectedFile || isUploading}
+                    disabled={
+                        !selectedFile ||
+                        isUploading
+                    }
                     className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    {isUploading ? "Processing..." : "Upload & Process"}
+                    {isUploading
+                        ? "Processing..."
+                        : "Upload & Process"}
                 </button>
             </form>
 
             {isUploading && statusMessage && (
-                <p className="mt-3 text-sm font-medium text-indigo-600 animate-pulse">
+                <p className="mt-3 animate-pulse text-sm font-medium text-indigo-600">
                     {statusMessage}
                 </p>
             )}
