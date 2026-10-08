@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import {
     getReceipts,
+    createReceipt,
+    updateReceipt,
     deleteReceipt,
 } from "../services/receiptService";
 
@@ -9,6 +11,7 @@ import type { User } from "../types/auth";
 import type { Receipt } from "../types/receipt";
 
 import ReceiptList from "../components/receipts/ReceiptList";
+import EditReceiptModal from "../components/receipts/EditReceiptModal";
 
 interface ReceiptsPageProps {
     user: User;
@@ -24,6 +27,16 @@ export default function ReceiptsPage({
 
     const [isLoading, setIsLoading] =
         useState(true);
+
+    const [editingReceipt, setEditingReceipt] =
+        useState<Receipt | null>(null);
+
+    const [isSaving, setIsSaving] =
+        useState(false);
+
+    const [editMode, setEditMode] = useState<
+        "ocr" | "existing"
+    >("existing");
 
     useEffect(() => {
         async function fetchReceipts() {
@@ -80,6 +93,115 @@ export default function ReceiptsPage({
         }
     };
 
+    const handleEditReceipt = (
+        receipt: Receipt
+    ) => {
+        setEditMode("existing");
+        setEditingReceipt(receipt);
+    };
+
+    const handleCancelEdit = () => {
+        setEditingReceipt(null);
+        setIsSaving(false);
+    };
+
+    const handleConfirmReceipt = async (
+        receipt: Receipt
+    ) => {
+        setIsSaving(true);
+
+        try {
+            let savedReceipt: Receipt;
+
+            if (editMode === "ocr") {
+                savedReceipt =
+                    await createReceipt(
+                        receipt.storeName,
+                        receipt.totalAmount ?? 0,
+                        receipt.items.map(
+                            (item) => ({
+                                name: item.name,
+                                quantity:
+                                item.quantity,
+                                price: item.price,
+                            })
+                        ),
+                        user.id,
+                        token,
+                        receipt.receiptDate,
+                        receipt.location
+                    );
+
+                setReceipts(
+                    (currentReceipts) => [
+                        ...currentReceipts,
+                        savedReceipt,
+                    ]
+                );
+
+                alert(
+                    "Receipt saved successfully!"
+                );
+            } else {
+                savedReceipt =
+                    await updateReceipt(
+                        receipt.id,
+                        {
+                            storeName:
+                            receipt.storeName,
+                            receiptDate:
+                            receipt.receiptDate,
+                            location:
+                            receipt.location,
+                            totalAmount:
+                                receipt.totalAmount ??
+                                0,
+                            items: receipt.items.map(
+                                (item) => ({
+                                    name: item.name,
+                                    quantity:
+                                    item.quantity,
+                                    price: item.price,
+                                })
+                            ),
+                        },
+                        user.id,
+                        token
+                    );
+
+                setReceipts(
+                    (currentReceipts) =>
+                        currentReceipts.map(
+                            (currentReceipt) =>
+                                currentReceipt.id ===
+                                savedReceipt.id
+                                    ? savedReceipt
+                                    : currentReceipt
+                        )
+                );
+
+                alert(
+                    "Receipt updated successfully!"
+                );
+            }
+
+            setEditingReceipt(null);
+        } catch (error) {
+            console.error(
+                "Error saving receipt:",
+                error
+            );
+
+            alert(
+                editMode === "ocr"
+                    ? "Could not save the receipt. Please try again."
+                    : "Could not update the receipt. Please try again."
+            );
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     return (
         <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
             <div>
@@ -96,12 +218,37 @@ export default function ReceiptsPage({
                 ) : (
                     <ReceiptList
                         receipts={receipts}
-                        onDelete={
-                            handleDeleteReceipt
-                        }
+                        onDelete={handleDeleteReceipt}
+                        onEdit={handleEditReceipt}
                     />
                 )}
             </div>
+
+            {editingReceipt && (
+                <EditReceiptModal
+                    key={`edit-${editingReceipt.id}`}
+                    receipt={editingReceipt}
+                    isSaving={isSaving}
+                    title={
+                        editMode === "ocr"
+                            ? "Review Receipt"
+                            : "Edit Receipt"
+                    }
+                    confirmLabel={
+                        editMode === "ocr"
+                            ? "Confirm & Save"
+                            : "Save Changes"
+                    }
+                    userId={user.id}
+                    token={token}
+                    onCancel={
+                        handleCancelEdit
+                    }
+                    onConfirm={
+                        handleConfirmReceipt
+                    }
+                />
+            )}
         </main>
     );
 }
