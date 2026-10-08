@@ -91,9 +91,6 @@ export default function ReceiptUpload({
                     token
                 );
 
-            // The OCR result is NOT saved yet.
-            // Send it to the parent so the edit/confirmation
-            // popup can be shown first.
             onReceiptProcessed(ocrReceipt);
 
             setSelectedFile(null);
