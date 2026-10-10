@@ -1,3 +1,4 @@
+
 services:
 
   consul:
@@ -17,8 +18,8 @@ services:
     image: apache/kafka:4.1.0
     container_name: kafka
     ports:
-      - "9092:9092"     # INTERNAL - container to container
-      - "29092:29092"   # EXTERNAL - host, IDE, CLI
+      - "9092:9092"
+      - "29092:29092"
     environment:
       KAFKA_NODE_ID: 1
       CLUSTER_ID: kvitt-local-cluster
@@ -62,6 +63,7 @@ services:
       - "8080:8080"
     environment:
       CONSUL_HOST: kvitt-consul
+      JWT_SECRET: ${JWT_SECRET:-your-256-bit-secret-your-256-bit-secret-your-256-bit-secret}
 
   auth-db:
     image: postgres:17
@@ -95,7 +97,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
-      JWT_SECRET: your-256-bit-secret-your-256-bit-secret-your-256-bit-secret
+      JWT_SECRET: ${JWT_SECRET:-your-256-bit-secret-your-256-bit-secret-your-256-bit-secret}
       JWT_EXPIRATION: 86400000
 
   receipt-db:
