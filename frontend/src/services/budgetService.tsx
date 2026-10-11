@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8080/api/budget";
+const API_URL = "http://localhost:8080/api";
 
 export interface Budget {
     id: number;
@@ -39,7 +39,7 @@ export async function getBudget(
 ): Promise<Budget | null> {
 
     const response = await fetch(
-        `${API_URL}/${userId}`,
+        `${API_URL}/budget/${userId}`,
 {
     headers: {
         Authorization: `Bearer ${token}`,
@@ -67,7 +67,7 @@ export async function saveBudget(
 ): Promise<Budget> {
 
     const response = await fetch(
-        `${API_URL}/${userId}`,
+        `${API_URL}/budget/${userId}`,
         {
             method: "POST",
             headers: {
@@ -95,7 +95,7 @@ export async function getBudgetSummary(
 ): Promise<BudgetSummary | null> {
 
     const response = await fetch(
-        `${API_URL}/${userId}/summary`,
+        `${API_URL}/budget/${userId}/summary`,
         {
             headers: {
                 Authorization: `Bearer ${token}`,
@@ -122,7 +122,7 @@ export async function getFixedExpenses(
 ): Promise<FixedExpense[]> {
 
     const response = await fetch(
-        `${API_URL}/${userId}/fixed-expenses`,
+        `${API_URL}/budget/${userId}/fixed-expenses`,
         {
             headers: {
                 Authorization: `Bearer ${token}`,
@@ -147,7 +147,7 @@ export async function addFixedExpense(
 ): Promise<FixedExpense> {
 
     const response = await fetch(
-        `${API_URL}/${userId}/fixed-expenses`,
+        `${API_URL}/budget/${userId}/fixed-expenses`,
         {
             method: "POST",
             headers: {
@@ -177,7 +177,7 @@ export async function deleteFixedExpense(
 ): Promise<void> {
 
     const response = await fetch(
-        `${API_URL}/${userId}/fixed-expenses/${expenseId}`,
+        `${API_URL}/budget/${userId}/fixed-expenses/${expenseId}`,
         {
             method: "DELETE",
             headers: {
@@ -199,7 +199,7 @@ export async function getBudgetHistory(
 ): Promise<BudgetHistory[]> {
 
     const response = await fetch(
-        `${API_URL}/${userId}/history`,
+        `${API_URL}/budget/${userId}/history`,
         {
             headers: {
                 Authorization: `Bearer ${token}`,

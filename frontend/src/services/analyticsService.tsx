@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8080/api/analytics";
+const API_URL = "http://localhost:8080/api";
 
 export interface SpendingSummary {
     receiptCount: number;
@@ -28,7 +28,7 @@ async function getAnalytics<T>(
 ): Promise<T> {
 
     const response = await fetch(
-        `${API_URL}${path}`,
+        `${API_URL}/analytics${path}`,
         {
             headers: {
                 Authorization: `Bearer ${token}`,
