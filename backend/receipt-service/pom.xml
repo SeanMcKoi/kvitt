@@ -41,6 +41,13 @@
 
     <dependencies>
 
+        <!-- Official Google Gen AI SDK -->
+        <dependency>
+            <groupId>com.google.genai</groupId>
+            <artifactId>google-genai</artifactId>
+            <version>1.76.0</version>
+        </dependency>
+
         <!-- Consul Discovery & Config -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
