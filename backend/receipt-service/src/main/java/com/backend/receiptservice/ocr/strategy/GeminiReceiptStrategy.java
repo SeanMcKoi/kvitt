@@ -35,7 +35,7 @@ public class GeminiReceiptStrategy {
             @Value("${gemini.model:models/gemini-3.8-flash}") String modelName) {
         this.apiKey = apiKey;
         this.modelName = modelName;
-        this.objectMapper = new ObjectMapper(); // Instantiate directly
+        this.objectMapper = new ObjectMapper();
     }
 
     public OcrResponse parseImage(byte[] imageBytes, String mimeType) {

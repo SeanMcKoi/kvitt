@@ -43,18 +43,18 @@ public class OcrService {
         String contentType = file.getContentType();
 
         // 1. PRIMARY: Try Gemini AI Vision Parsing
-        try {
-            log.info("========== START AI VISION PARSING ==========");
-            OcrResponse aiResponse = geminiStrategy.parseImage(imageBytes, contentType);
-
-            if (aiResponse != null && aiResponse.items() != null && !aiResponse.items().isEmpty()) {
-                log.info("Gemini Vision successfully parsed receipt with {} items", aiResponse.items().size());
-                return aiResponse;
-            }
-            log.warn("Gemini Vision returned no items. Falling back to local Tesseract OCR...");
-        } catch (Exception e) {
-            log.warn("Gemini Vision parsing failed: {}. Falling back to local Tesseract OCR...", e.getMessage());
-        }
+//        try {
+//            log.info("========== START AI VISION PARSING ==========");
+//            OcrResponse aiResponse = geminiStrategy.parseImage(imageBytes, contentType);
+//
+//            if (aiResponse != null && aiResponse.items() != null && !aiResponse.items().isEmpty()) {
+//                log.info("Gemini Vision successfully parsed receipt with {} items", aiResponse.items().size());
+//                return aiResponse;
+//            }
+//            log.warn("Gemini Vision returned no items. Falling back to local Tesseract OCR...");
+//        } catch (Exception e) {
+//            log.warn("Gemini Vision parsing failed: {}. Falling back to local Tesseract OCR...", e.getMessage());
+//        }
 
         // 2. FALLBACK: Tesseract OCR + Local Regex Parser
         log.info("========== START TESSERACT FALLBACK PARSING ==========");
