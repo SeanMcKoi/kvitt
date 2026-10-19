@@ -24,6 +24,18 @@ export interface MonthlySpent {
     totalSpent: number;
 }
 
+export interface MonthlyCategorySpent {
+    month: string;
+    category: string;
+    totalSpent: number;
+}
+
+export interface DailySpent {
+    date: string;
+    totalSpent: number;
+    receiptCount: number;
+}
+
 export interface AnalyticsFilter {
     from?: string | null;
     to?: string | null;
@@ -123,6 +135,34 @@ export function getSpendingByMonth(
 ): Promise<MonthlySpent[]> {
     return getAnalytics(
         `/user/${userId}/by-month`,
+        token,
+        filter,
+        signal
+    );
+}
+
+export function getSpendingByMonthAndCategory(
+    userId: number,
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
+): Promise<MonthlyCategorySpent[]> {
+    return getAnalytics(
+        `/user/${userId}/by-month-category`,
+        token,
+        filter,
+        signal
+    );
+}
+
+export function getSpendingByDay(
+    userId: number,
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
+): Promise<DailySpent[]> {
+    return getAnalytics(
+        `/user/${userId}/by-day`,
         token,
         filter,
         signal

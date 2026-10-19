@@ -1,6 +1,8 @@
 package com.backend.analyticsservice.analysis;
 
 import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
+import com.backend.analyticsservice.analysis.dto.DailySpendDto;
+import com.backend.analyticsservice.analysis.dto.MonthlyCategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
@@ -58,6 +60,26 @@ public class AnalyticsController {
     ) {
         return ResponseEntity.ok(
                 analyticsService.getSpendingByMonth(userId, filter)
+        );
+    }
+
+    @GetMapping("/user/{userId}/by-month-category")
+    public ResponseEntity<List<MonthlyCategorySpendDto>> getSpendingByMonthAndCategory(
+            @PathVariable Long userId,
+            @ModelAttribute AnalyticsFilter filter
+    ) {
+        return ResponseEntity.ok(
+                analyticsService.getSpendingByMonthAndCategory(userId, filter)
+        );
+    }
+
+    @GetMapping("/user/{userId}/by-day")
+    public ResponseEntity<List<DailySpendDto>> getSpendingByDay(
+            @PathVariable Long userId,
+            @ModelAttribute AnalyticsFilter filter
+    ) {
+        return ResponseEntity.ok(
+                analyticsService.getSpendingByDay(userId, filter)
         );
     }
 }

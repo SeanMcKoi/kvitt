@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 
 import {
     getSpendingByCategory,
+    getSpendingByDay,
     getSpendingByMonth,
+    getSpendingByMonthAndCategory,
     getSpendingByStore,
     getSpendingSummary,
 } from "../services/analyticsService";
 import type {
     AnalyticsFilter,
     CategorySpent,
+    DailySpent,
+    MonthlyCategorySpent,
     MonthlySpent,
     SpendingSummary,
     StoreSpent,
@@ -26,6 +30,8 @@ export interface AnalyticsData {
     categories: CategorySpent[];
     stores: StoreSpent[];
     months: MonthlySpent[];
+    monthCategories: MonthlyCategorySpent[];
+    days: DailySpent[];
 }
 
 interface LoadState {
@@ -55,11 +61,13 @@ export function useAnalytics(
             getSpendingByCategory(userId, token, { ...filter, category: null }, signal),
             getSpendingByStore(userId, token, { ...filter, store: null }, signal),
             getSpendingByMonth(userId, token, chart, signal),
+            getSpendingByMonthAndCategory(userId, token, chart, signal),
+            getSpendingByDay(userId, token, filter, signal),
         ])
-            .then(([summary, previousSummary, categories, stores, months]) => {
+            .then(([summary, previousSummary, categories, stores, months, monthCategories, days]) => {
                 setState({
                     query,
-                    data: { summary, previousSummary, categories, stores, months },
+                    data: { summary, previousSummary, categories, stores, months, monthCategories, days },
                     error: "",
                 });
             })

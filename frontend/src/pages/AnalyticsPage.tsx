@@ -4,14 +4,19 @@ import { useSearchParams } from "react-router-dom";
 import type { User } from "../types/auth";
 import { useAnalytics } from "../hooks/useAnalytics";
 import type { AnalyticsQuery } from "../hooks/useAnalytics";
+import { useMonthlyBudget } from "../hooks/useMonthlyBudget";
+import { getSpendingByStore } from "../services/analyticsService";
 
+import ActiveFilters from "../components/analytics/ActiveFilters";
 import AnalyticsSkeleton from "../components/analytics/AnalyticsSkeleton";
 import CategoryBreakdown from "../components/analytics/CategoryBreakdown";
 import KpiCards from "../components/analytics/KpiCards";
 import MonthlyChart from "../components/analytics/MonthlyChart";
 import PeriodPicker from "../components/analytics/PeriodPicker";
+import SpendingHeatmap from "../components/analytics/SpendingHeatmap";
 import StoreTable from "../components/analytics/StoreTable";
 
+import { categoryColorMap } from "../utils/chartColors";
 import { formatDateRange } from "../utils/format";
 import {
     chartRange,
@@ -44,6 +49,12 @@ export default function AnalyticsPage({
     const customTo =
         searchParams.get("to") ?? "";
 
+    const category =
+        searchParams.get("category") || null;
+
+    const store =
+        searchParams.get("store") || null;
+
     const today =
         toIsoDate(new Date());
 
@@ -59,11 +70,11 @@ export default function AnalyticsPage({
 
     const query = useMemo<AnalyticsQuery>(
         () => ({
-            filter: { ...period.range },
-            previous: period.previous ? { ...period.previous } : null,
-            chart: { ...trendRange },
+            filter: { ...period.range, category, store },
+            previous: period.previous ? { ...period.previous, category, store } : null,
+            chart: { ...trendRange, category, store },
         }),
-        [period, trendRange]
+        [period, trendRange, category, store]
     );
 
     const {
@@ -72,6 +83,14 @@ export default function AnalyticsPage({
         isLoading,
         isRefreshing,
     } = useAnalytics(user.id, token, query);
+
+    const budgets =
+        useMonthlyBudget(user.id, token);
+
+    const categoryColors = useMemo(
+        () => categoryColorMap((data?.categories ?? []).map((entry) => entry.category)),
+        [data?.categories]
+    );
 
     function updateParams(
         changes: Record<string, string | null>,
@@ -112,13 +131,49 @@ export default function AnalyticsPage({
         updateParams({ from, to }, true);
     }
 
+    function showRange(
+        from: string,
+        to: string
+    ) {
+        updateParams({
+            period: "custom",
+            from,
+            to: to > today ? today : to,
+        });
+    }
+
+    function handleSelectMonth(
+        month: string
+    ) {
+        const [year, monthNumber] = month.split("-").map(Number);
+        const lastDay = toIsoDate(new Date(year, monthNumber, 0));
+
+        showRange(`${month}-01`, lastDay);
+    }
+
+    function toggleParam(
+        key: "category" | "store",
+        value: string
+    ) {
+        updateParams({ [key]: searchParams.get(key) === value ? null : value });
+    }
+
+    function loadDayStores(
+        date: string
+    ) {
+        return getSpendingByStore(user.id, token, { from: date, to: date, category, store });
+    }
+
     const hasData =
         (data?.summary.receiptCount ?? 0) > 0;
+
+    const hasDrillDown =
+        !!category || !!store;
 
     return (
         <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
 
-            <header className="mb-8 flex max-w-5xl flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <header className="mb-6 flex max-w-5xl flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight text-gray-900">
                         Analytics
@@ -140,6 +195,14 @@ export default function AnalyticsPage({
                     onCustomChange={handleCustomChange}
                 />
             </header>
+
+            <ActiveFilters
+                category={category}
+                store={store}
+                onClearCategory={() => updateParams({ category: null })}
+                onClearStore={() => updateParams({ store: null })}
+                onClearAll={() => updateParams({ category: null, store: null })}
+            />
 
             {error && (
                 <p className="mb-6 max-w-5xl rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
@@ -166,18 +229,22 @@ export default function AnalyticsPage({
 
                     {!hasData && (
                         <section className="mt-8 max-w-5xl rounded-2xl bg-gray-50 p-6">
-                            {period.range ? (
+                            {hasDrillDown || period.range ? (
                                 <div className="flex flex-wrap items-center justify-between gap-4">
                                     <p className="text-gray-500">
-                                        No receipts in this period.
+                                        {hasDrillDown
+                                            ? "No receipts match these filters in this period."
+                                            : "No receipts in this period."}
                                     </p>
 
                                     <button
                                         type="button"
-                                        onClick={() => handlePresetChange("all")}
+                                        onClick={() => hasDrillDown
+                                            ? updateParams({ category: null, store: null })
+                                            : handlePresetChange("all")}
                                         className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 shadow-sm hover:bg-indigo-50"
                                     >
-                                        Show all time
+                                        {hasDrillDown ? "Clear filters" : "Show all time"}
                                     </button>
                                 </div>
                             ) : (
@@ -192,20 +259,37 @@ export default function AnalyticsPage({
                         <>
                             <MonthlyChart
                                 months={data.months}
+                                monthCategories={data.monthCategories}
+                                categoryColors={categoryColors}
+                                budgets={hasDrillDown ? new Map() : budgets}
                                 range={trendRange}
                                 highlight={period.range}
                                 currentMonth={today.slice(0, 7)}
+                                onSelectMonth={handleSelectMonth}
                             />
 
                             <section className="mt-8 grid max-w-5xl gap-4 lg:grid-cols-2">
                                 <CategoryBreakdown
                                     categories={data.categories}
+                                    categoryColors={categoryColors}
+                                    selected={category}
+                                    onSelect={(value) => toggleParam("category", value)}
                                 />
 
                                 <StoreTable
                                     stores={data.stores}
+                                    selected={store}
+                                    onSelect={(value) => toggleParam("store", value)}
                                 />
                             </section>
+
+                            <SpendingHeatmap
+                                days={data.days}
+                                range={period.range}
+                                today={today}
+                                loadDayStores={loadDayStores}
+                                onShowDay={(date) => showRange(date, date)}
+                            />
                         </>
                     )}
                 </div>

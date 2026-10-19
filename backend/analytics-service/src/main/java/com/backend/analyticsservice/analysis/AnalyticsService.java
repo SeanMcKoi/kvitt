@@ -1,6 +1,8 @@
 package com.backend.analyticsservice.analysis;
 
 import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
+import com.backend.analyticsservice.analysis.dto.DailySpendDto;
+import com.backend.analyticsservice.analysis.dto.MonthlyCategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
@@ -50,5 +52,19 @@ public class AnalyticsService {
         filter.validate();
 
         return queryRepository.sumSpendingByMonth(userId, filter);
+    }
+
+    public List<MonthlyCategorySpendDto> getSpendingByMonthAndCategory(Long userId, AnalyticsFilter filter) {
+
+        filter.validate();
+
+        return queryRepository.sumSpendingByMonthAndCategory(userId, filter);
+    }
+
+    public List<DailySpendDto> getSpendingByDay(Long userId, AnalyticsFilter filter) {
+
+        filter.validate();
+
+        return queryRepository.sumSpendingByDay(userId, filter);
     }
 }

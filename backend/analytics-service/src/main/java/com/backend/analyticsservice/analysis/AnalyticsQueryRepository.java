@@ -1,6 +1,8 @@
 package com.backend.analyticsservice.analysis;
 
 import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
+import com.backend.analyticsservice.analysis.dto.DailySpendDto;
+import com.backend.analyticsservice.analysis.dto.MonthlyCategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
@@ -106,6 +108,40 @@ public class AnalyticsQueryRepository {
                 DTO, MONTH, measure.amount(),
                 measure.source(), where.clause(),
                 MONTH, MONTH
+        ), where)
+                .getResultList();
+    }
+
+    public List<MonthlyCategorySpendDto> sumSpendingByMonthAndCategory(Long userId, AnalyticsFilter filter) {
+
+        Predicates where = Predicates.of(userId, filter).and("r.receiptDate is not null");
+
+        return query(MonthlyCategorySpendDto.class, """
+                select new %sMonthlyCategorySpendDto(%s, %s, %s)
+                %s %s
+                group by %s, i.category
+                order by %s
+                """.formatted(
+                DTO, MONTH, CATEGORY, ITEM_AMOUNT,
+                ITEMS, where.clause(),
+                MONTH, MONTH
+        ), where)
+                .getResultList();
+    }
+
+    public List<DailySpendDto> sumSpendingByDay(Long userId, AnalyticsFilter filter) {
+
+        Predicates where = Predicates.of(userId, filter).and("r.receiptDate is not null");
+        Measure measure = Measure.of(filter);
+
+        return query(DailySpendDto.class, """
+                select new %sDailySpendDto(r.receiptDate, %s, %s)
+                %s %s
+                group by r.receiptDate
+                order by r.receiptDate
+                """.formatted(
+                DTO, measure.amount(), measure.receiptCount(),
+                measure.source(), where.clause()
         ), where)
                 .getResultList();
     }
