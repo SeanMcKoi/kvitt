@@ -5,14 +5,19 @@ import type { User } from "../types/auth";
 import { useAnalytics } from "../hooks/useAnalytics";
 import type { AnalyticsQuery } from "../hooks/useAnalytics";
 import { useMonthlyBudget } from "../hooks/useMonthlyBudget";
-import { getPriceHistory, getSpendingByStore } from "../services/analyticsService";
+import { usePriceHistory } from "../hooks/usePriceHistory";
+import { getSpendingByStore } from "../services/analyticsService";
+import type { Insight } from "../services/analyticsService";
 
 import ActiveFilters from "../components/analytics/ActiveFilters";
 import AnalyticsSkeleton from "../components/analytics/AnalyticsSkeleton";
 import CategoryBreakdown from "../components/analytics/CategoryBreakdown";
+import ForecastCard from "../components/analytics/ForecastCard";
+import InsightsFeed from "../components/analytics/InsightsFeed";
 import KpiCards from "../components/analytics/KpiCards";
 import MonthlyChart from "../components/analytics/MonthlyChart";
 import PeriodPicker from "../components/analytics/PeriodPicker";
+import PriceHistoryPanel from "../components/analytics/PriceHistoryPanel";
 import SpendingHeatmap from "../components/analytics/SpendingHeatmap";
 import StoreTable from "../components/analytics/StoreTable";
 import TopItems from "../components/analytics/TopItems";
@@ -88,6 +93,9 @@ export default function AnalyticsPage({
     const budgets =
         useMonthlyBudget(user.id, token);
 
+    const priceHistory =
+        usePriceHistory(user.id, token);
+
     const categoryColors = useMemo(
         () => categoryColorMap((data?.categories ?? []).map((entry) => entry.category)),
         [data?.categories]
@@ -159,6 +167,25 @@ export default function AnalyticsPage({
         updateParams({ [key]: searchParams.get(key) === value ? null : value });
     }
 
+    function handleOpenInsight(
+        insight: Insight
+    ) {
+        const { link } = insight;
+
+        if (link.item) {
+            priceHistory.open(link.item);
+            return;
+        }
+
+        updateParams({
+            category: link.category,
+            store: link.store,
+            ...(link.from && link.to
+                ? { period: "custom", from: link.from, to: link.to }
+                : {}),
+        });
+    }
+
     function loadDayStores(
         date: string
     ) {
@@ -170,6 +197,12 @@ export default function AnalyticsPage({
 
     const hasDrillDown =
         !!category || !!store;
+
+    const currentMonth =
+        today.slice(0, 7);
+
+    const showForecast =
+        !!data && period.range?.to === today && !hasDrillDown;
 
     return (
         <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
@@ -222,11 +255,24 @@ export default function AnalyticsPage({
                         isRefreshing ? "opacity-60" : "opacity-100"
                     }`}
                 >
+                    <InsightsFeed
+                        insights={data.insights}
+                        onOpen={handleOpenInsight}
+                    />
+
                     <KpiCards
                         summary={data.summary}
                         previousSummary={data.previousSummary}
                         previousRange={period.previous}
                     />
+
+                    {showForecast && (
+                        <ForecastCard
+                            spentSoFar={data.months.find((month) => month.month === currentMonth)?.totalSpent ?? 0}
+                            budget={budgets.get(currentMonth) ?? null}
+                            today={today}
+                        />
+                    )}
 
                     {!hasData && (
                         <section className="mt-8 max-w-5xl rounded-2xl bg-gray-50 p-6">
@@ -265,7 +311,7 @@ export default function AnalyticsPage({
                                 budgets={hasDrillDown ? new Map() : budgets}
                                 range={trendRange}
                                 highlight={period.range}
-                                currentMonth={today.slice(0, 7)}
+                                currentMonth={currentMonth}
                                 onSelectMonth={handleSelectMonth}
                             />
 
@@ -287,7 +333,7 @@ export default function AnalyticsPage({
                             <TopItems
                                 bySpend={data.topItemsBySpend}
                                 byCount={data.topItemsByCount}
-                                loadPriceHistory={(itemName) => getPriceHistory(user.id, token, itemName)}
+                                onOpenItem={priceHistory.open}
                             />
 
                             <SpendingHeatmap
@@ -300,6 +346,13 @@ export default function AnalyticsPage({
                         </>
                     )}
                 </div>
+            )}
+
+            {priceHistory.history && (
+                <PriceHistoryPanel
+                    history={priceHistory.history}
+                    onClose={priceHistory.close}
+                />
             )}
 
         </main>

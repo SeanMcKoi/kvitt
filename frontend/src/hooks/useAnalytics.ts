@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import {
+    getInsights,
     getSpendingByCategory,
     getSpendingByDay,
     getSpendingByMonth,
@@ -13,6 +14,7 @@ import type {
     AnalyticsFilter,
     CategorySpent,
     DailySpent,
+    Insight,
     MonthlyCategorySpent,
     MonthlySpent,
     SpendingSummary,
@@ -36,6 +38,7 @@ export interface AnalyticsData {
     days: DailySpent[];
     topItemsBySpend: TopItem[];
     topItemsByCount: TopItem[];
+    insights: Insight[];
 }
 
 const TOP_ITEMS = 10;
@@ -71,6 +74,7 @@ export function useAnalytics(
             getSpendingByDay(userId, token, filter, signal),
             getTopItems(userId, token, filter, "spend", TOP_ITEMS, signal),
             getTopItems(userId, token, filter, "count", TOP_ITEMS, signal),
+            getInsights(userId, token, filter, signal),
         ])
             .then(([
                 summary,
@@ -82,6 +86,7 @@ export function useAnalytics(
                 days,
                 topItemsBySpend,
                 topItemsByCount,
+                insights,
             ]) => {
                 setState({
                     query,
@@ -95,6 +100,7 @@ export function useAnalytics(
                         days,
                         topItemsBySpend,
                         topItemsByCount,
+                        insights,
                     },
                     error: "",
                 });

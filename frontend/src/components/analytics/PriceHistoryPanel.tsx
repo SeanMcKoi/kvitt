@@ -13,7 +13,7 @@ import type { PricePoint } from "../../services/analyticsService";
 import { CATEGORY_COLORS, CHART_GRID, CHART_MUTED_TEXT } from "../../utils/chartColors";
 import { formatAmount, formatDate, formatPercent } from "../../utils/format";
 import { parseIsoDate, toIsoDate } from "../../utils/period";
-import type { PriceHistoryState } from "./TopItems";
+import type { PriceHistoryState } from "../../hooks/usePriceHistory";
 
 interface PriceHistoryPanelProps {
     history: PriceHistoryState;
@@ -66,7 +66,7 @@ export default function PriceHistoryPanel({
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, []);
 
-    const { item, points, error } = history;
+    const { itemName, points, error } = history;
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end">
@@ -92,7 +92,7 @@ export default function PriceHistoryPanel({
                             id="price-history-title"
                             className="mt-1 text-xl font-bold break-words text-gray-900"
                         >
-                            {item.name}
+                            {itemName}
                         </h2>
                     </div>
 

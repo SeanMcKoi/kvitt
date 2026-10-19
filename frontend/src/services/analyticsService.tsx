@@ -54,6 +54,22 @@ export interface PricePoint {
     unitPrice: number;
 }
 
+export interface InsightLink {
+    category: string | null;
+    store: string | null;
+    item: string | null;
+    from: string | null;
+    to: string | null;
+}
+
+export interface Insight {
+    type: "category-change" | "price-increase" | "new-store" | "uncategorized" | "largest-receipt";
+    tone: "positive" | "negative" | "neutral";
+    title: string;
+    detail: string;
+    link: InsightLink;
+}
+
 export interface AnalyticsFilter {
     from?: string | null;
     to?: string | null;
@@ -213,6 +229,20 @@ export function getPriceHistory(
         `/user/${userId}/items/price-history`,
         token,
         { name: itemName },
+        signal
+    );
+}
+
+export function getInsights(
+    userId: number,
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
+): Promise<Insight[]> {
+    return getAnalytics(
+        `/user/${userId}/insights`,
+        token,
+        { from: filter.from, to: filter.to },
         signal
     );
 }

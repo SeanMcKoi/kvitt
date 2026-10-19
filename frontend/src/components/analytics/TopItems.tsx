@@ -1,20 +1,13 @@
 import { useState } from "react";
 import type { CSSProperties } from "react";
 
-import type { ItemSort, PricePoint, TopItem } from "../../services/analyticsService";
+import type { ItemSort, TopItem } from "../../services/analyticsService";
 import { formatAmount, formatDate, formatPercent } from "../../utils/format";
-import PriceHistoryPanel from "./PriceHistoryPanel";
 
 interface TopItemsProps {
     bySpend: TopItem[];
     byCount: TopItem[];
-    loadPriceHistory: (itemName: string) => Promise<PricePoint[]>;
-}
-
-export interface PriceHistoryState {
-    item: TopItem;
-    points: PricePoint[] | null;
-    error: boolean;
+    onOpenItem: (itemName: string) => void;
 }
 
 const PRICE_CHANGE_THRESHOLD = 5;
@@ -36,35 +29,14 @@ function priceChange(
 export default function TopItems({
     bySpend,
     byCount,
-    loadPriceHistory,
+    onOpenItem,
 }: TopItemsProps) {
 
     const [sort, setSort] =
         useState<ItemSort>("spend");
 
-    const [history, setHistory] =
-        useState<PriceHistoryState | null>(null);
-
     const items =
         sort === "spend" ? bySpend : byCount;
-
-    function openHistory(
-        item: TopItem
-    ) {
-        setHistory({ item, points: null, error: false });
-
-        loadPriceHistory(item.name)
-            .then((points) => {
-                setHistory((current) =>
-                    current?.item === item ? { item, points, error: false } : current
-                );
-            })
-            .catch(() => {
-                setHistory((current) =>
-                    current?.item === item ? { item, points: null, error: true } : current
-                );
-            });
-    }
 
     return (
         <section className="mt-8 max-w-5xl rounded-2xl border border-gray-200 p-6">
@@ -118,7 +90,7 @@ export default function TopItems({
                         >
                             <button
                                 type="button"
-                                onClick={() => openHistory(item)}
+                                onClick={() => onOpenItem(item.name)}
                                 className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-indigo-500"
                             >
                                 <span className="w-5 shrink-0 text-right text-xs text-gray-400 tabular-nums">
@@ -147,13 +119,6 @@ export default function TopItems({
                         </li>
                     ))}
                 </ol>
-            )}
-
-            {history && (
-                <PriceHistoryPanel
-                    history={history}
-                    onClose={() => setHistory(null)}
-                />
             )}
         </section>
     );

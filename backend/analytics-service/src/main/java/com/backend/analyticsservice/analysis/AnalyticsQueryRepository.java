@@ -5,6 +5,7 @@ import com.backend.analyticsservice.analysis.dto.DailySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlyCategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
 import com.backend.analyticsservice.analysis.dto.PricePointDto;
+import com.backend.analyticsservice.analysis.dto.ReceiptTotalDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
 import com.backend.analyticsservice.analysis.dto.TopItemDto;
@@ -21,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
@@ -214,6 +216,33 @@ public class AnalyticsQueryRepository {
                 order by r.receiptDate, r.id
                 """.formatted(DTO, ITEMS, where.clause()), where)
                 .getResultList();
+    }
+
+    public Optional<ReceiptTotalDto> findLargestReceipt(Long userId, AnalyticsFilter filter) {
+
+        Predicates where = Predicates.of(userId, filter);
+
+        return query(ReceiptTotalDto.class, """
+                select new %sReceiptTotalDto(r.storeName, r.receiptDate, r.totalAmount)
+                %s %s
+                order by r.totalAmount desc, r.receiptDate desc
+                """.formatted(DTO, RECEIPTS, where.clause()), where)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst();
+    }
+
+    public Optional<LocalDate> findFirstReceiptDate(Long userId) {
+
+        Predicates where = Predicates.of(userId, AnalyticsFilter.none());
+
+        return Optional.ofNullable(
+                query(LocalDate.class, """
+                        select min(r.receiptDate)
+                        %s %s
+                        """.formatted(RECEIPTS, where.clause()), where)
+                        .getSingleResult()
+        );
     }
 
     private Map<String, Object[]> findLatestPurchases(Predicates where, List<String> keys) {

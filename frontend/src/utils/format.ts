@@ -74,6 +74,10 @@ export function formatDateRange(
     from: string,
     to: string
 ) {
+    if (from === to) {
+        return formatDate(from);
+    }
+
     const sameYear =
         from.slice(0, 4) === to.slice(0, 4);
 
