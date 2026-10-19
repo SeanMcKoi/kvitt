@@ -1,7 +1,5 @@
 package com.backend.analyticsservice.analysis;
 
-import com.backend.analyticsservice.snapshot.ReceiptSnapshotItemRepository;
-import com.backend.analyticsservice.snapshot.ReceiptSnapshotRepository;
 import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
@@ -18,28 +16,39 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class AnalyticsService {
 
-    private final ReceiptSnapshotRepository snapshotRepository;
-    private final ReceiptSnapshotItemRepository snapshotItemRepository;
+    private final AnalyticsQueryRepository queryRepository;
 
-    public SpendingSummaryDto getSummary(Long userId) {
+    public SpendingSummaryDto getSummary(Long userId, AnalyticsFilter filter) {
 
-        SpendingSummaryDto summary = snapshotRepository.sumSpendingSummary(userId);
+        filter.validate();
+
+        SpendingSummaryDto summary = queryRepository.sumSpendingSummary(userId, filter);
 
         return new SpendingSummaryDto(
                 summary.receiptCount(),
-                summary.totalSpent() != null ? summary.totalSpent() : BigDecimal.ZERO
+                summary.totalSpent() != null ? summary.totalSpent() : BigDecimal.ZERO,
+                summary.itemCount()
         );
     }
 
-    public List<CategorySpendDto> getSpendingByCategory(Long userId) {
-        return snapshotItemRepository.sumSpendingByCategory(userId);
+    public List<CategorySpendDto> getSpendingByCategory(Long userId, AnalyticsFilter filter) {
+
+        filter.validate();
+
+        return queryRepository.sumSpendingByCategory(userId, filter);
     }
 
-    public List<StoreSpendDto> getSpendingByStore(Long userId) {
-        return snapshotRepository.sumSpendingByStore(userId);
+    public List<StoreSpendDto> getSpendingByStore(Long userId, AnalyticsFilter filter) {
+
+        filter.validate();
+
+        return queryRepository.sumSpendingByStore(userId, filter);
     }
 
-    public List<MonthlySpendDto> getSpendingByMonth(Long userId) {
-        return snapshotRepository.sumSpendingByMonth(userId);
+    public List<MonthlySpendDto> getSpendingByMonth(Long userId, AnalyticsFilter filter) {
+
+        filter.validate();
+
+        return queryRepository.sumSpendingByMonth(userId, filter);
     }
 }

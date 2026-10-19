@@ -7,6 +7,7 @@ import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,37 +23,41 @@ public class AnalyticsController {
 
     @GetMapping("/user/{userId}/summary")
     public ResponseEntity<SpendingSummaryDto> getSummary(
-            @PathVariable Long userId
+            @PathVariable Long userId,
+            @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
-                analyticsService.getSummary(userId)
+                analyticsService.getSummary(userId, filter)
         );
     }
 
     @GetMapping("/user/{userId}/by-category")
     public ResponseEntity<List<CategorySpendDto>> getSpendingByCategory(
-            @PathVariable Long userId
+            @PathVariable Long userId,
+            @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
-                analyticsService.getSpendingByCategory(userId)
+                analyticsService.getSpendingByCategory(userId, filter)
         );
     }
 
     @GetMapping("/user/{userId}/by-store")
     public ResponseEntity<List<StoreSpendDto>> getSpendingByStore(
-            @PathVariable Long userId
+            @PathVariable Long userId,
+            @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
-                analyticsService.getSpendingByStore(userId)
+                analyticsService.getSpendingByStore(userId, filter)
         );
     }
 
     @GetMapping("/user/{userId}/by-month")
     public ResponseEntity<List<MonthlySpendDto>> getSpendingByMonth(
-            @PathVariable Long userId
+            @PathVariable Long userId,
+            @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
-                analyticsService.getSpendingByMonth(userId)
+                analyticsService.getSpendingByMonth(userId, filter)
         );
     }
 }

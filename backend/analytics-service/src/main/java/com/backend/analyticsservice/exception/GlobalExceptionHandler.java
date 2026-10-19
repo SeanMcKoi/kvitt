@@ -2,6 +2,8 @@ package com.backend.analyticsservice.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -34,6 +36,27 @@ public class GlobalExceptionHandler {
 
         errorResponse.put("error", "Bad Request");
         errorResponse.put("message", ex.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(errorResponse);
+    }
+
+    @ExceptionHandler(BindException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidParameter(
+            BindException ex
+    ) {
+        Map<String, String> errorResponse = new HashMap<>();
+
+        FieldError fieldError = ex.getFieldError();
+
+        errorResponse.put("error", "Bad Request");
+        errorResponse.put(
+                "message",
+                fieldError != null
+                        ? "Invalid value for '" + fieldError.getField() + "'"
+                        : "Invalid request parameters"
+        );
 
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
