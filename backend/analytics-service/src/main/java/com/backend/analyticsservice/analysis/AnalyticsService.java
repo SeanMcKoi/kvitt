@@ -4,8 +4,10 @@ import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.DailySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlyCategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
+import com.backend.analyticsservice.analysis.dto.PricePointDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
+import com.backend.analyticsservice.analysis.dto.TopItemDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +19,8 @@ import java.util.List;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AnalyticsService {
+
+    static final int MAX_TOP_ITEMS = 50;
 
     private final AnalyticsQueryRepository queryRepository;
 
@@ -66,5 +70,25 @@ public class AnalyticsService {
         filter.validate();
 
         return queryRepository.sumSpendingByDay(userId, filter);
+    }
+
+    public List<TopItemDto> getTopItems(Long userId, AnalyticsFilter filter, ItemSort sort, int limit) {
+
+        filter.validate();
+
+        if (limit < 1 || limit > MAX_TOP_ITEMS) {
+            throw new IllegalArgumentException("'limit' must be between 1 and " + MAX_TOP_ITEMS);
+        }
+
+        return queryRepository.findTopItems(userId, filter, sort, limit);
+    }
+
+    public List<PricePointDto> getPriceHistory(Long userId, String itemName) {
+
+        if (itemName == null || itemName.isBlank()) {
+            throw new IllegalArgumentException("'name' is required");
+        }
+
+        return queryRepository.findPriceHistory(userId, itemName);
     }
 }

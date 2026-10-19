@@ -4,15 +4,20 @@ import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.DailySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlyCategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
+import com.backend.analyticsservice.analysis.dto.PricePointDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
+import com.backend.analyticsservice.analysis.dto.TopItemDto;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +33,7 @@ public class AnalyticsQueryRepository {
     private static final String ITEMS = "from ReceiptSnapshotItem i join i.receipt r";
     private static final String ITEM_AMOUNT = "sum(i.price * i.quantity)";
     private static final String CATEGORY = "coalesce(i.category, '" + UNCATEGORIZED + "')";
+    private static final String ITEM_KEY = "lower(trim(i.name))";
     private static final String MONTH = "cast(function('to_char', r.receiptDate, 'YYYY-MM') as string)";
 
     private final EntityManager entityManager;
@@ -146,6 +152,99 @@ public class AnalyticsQueryRepository {
                 .getResultList();
     }
 
+    public List<TopItemDto> findTopItems(Long userId, AnalyticsFilter filter, ItemSort sort, int limit) {
+
+        Predicates where = Predicates.of(userId, filter);
+
+        String order = sort == ItemSort.SPEND
+                ? ITEM_AMOUNT + " desc"
+                : "count(distinct r) desc, " + ITEM_AMOUNT + " desc";
+
+        List<Object[]> totals = query(Object[].class, """
+                select %s, %s, count(distinct r), sum(i.quantity)
+                %s %s
+                group by %s
+                order by %s
+                """.formatted(
+                ITEM_KEY, ITEM_AMOUNT,
+                ITEMS, where.clause(),
+                ITEM_KEY,
+                order
+        ), where)
+                .setMaxResults(limit)
+                .getResultList();
+
+        if (totals.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, Object[]> latestByKey = findLatestPurchases(
+                where,
+                totals.stream().map(row -> (String) row[0]).toList()
+        );
+
+        return totals.stream()
+                .map(row -> {
+                    BigDecimal totalSpent = (BigDecimal) row[1];
+                    BigDecimal totalQuantity = (BigDecimal) row[3];
+                    Object[] latest = latestByKey.get((String) row[0]);
+
+                    return new TopItemDto(
+                            (String) latest[1],
+                            totalSpent,
+                            (Long) row[2],
+                            totalQuantity,
+                            averageUnitPrice(totalSpent, totalQuantity),
+                            (BigDecimal) latest[2],
+                            (LocalDate) latest[3]
+                    );
+                })
+                .toList();
+    }
+
+    public List<PricePointDto> findPriceHistory(Long userId, String itemName) {
+
+        Predicates where = Predicates.of(userId, AnalyticsFilter.none())
+                .and("r.receiptDate is not null")
+                .and(ITEM_KEY + " = lower(trim(:itemName))", "itemName", itemName);
+
+        return query(PricePointDto.class, """
+                select new %sPricePointDto(r.receiptDate, r.storeName, i.price)
+                %s %s
+                order by r.receiptDate, r.id
+                """.formatted(DTO, ITEMS, where.clause()), where)
+                .getResultList();
+    }
+
+    private Map<String, Object[]> findLatestPurchases(Predicates where, List<String> keys) {
+
+        Predicates latestWhere = where.and(ITEM_KEY + " in :itemKeys", "itemKeys", keys);
+
+        List<Object[]> rows = query(Object[].class, """
+                select %s, i.name, i.price, r.receiptDate
+                %s %s
+                order by r.receiptDate desc nulls last, r.id desc
+                """.formatted(ITEM_KEY, ITEMS, latestWhere.clause()), latestWhere)
+                .getResultList();
+
+        Map<String, Object[]> latestByKey = new HashMap<>();
+
+        for (Object[] row : rows) {
+            latestByKey.putIfAbsent((String) row[0], row);
+        }
+
+        return latestByKey;
+    }
+
+    static BigDecimal averageUnitPrice(BigDecimal totalSpent, BigDecimal totalQuantity) {
+
+        if (totalSpent == null || totalQuantity == null || totalQuantity.signum() == 0) {
+            return null;
+        }
+
+        return totalSpent.divide(totalQuantity, 2, RoundingMode.HALF_UP);
+    }
+
     private <T> TypedQuery<T> query(Class<T> type, String jpql, Predicates where) {
 
         TypedQuery<T> query = entityManager.createQuery(jpql, type);
@@ -199,6 +298,14 @@ public class AnalyticsQueryRepository {
 
         Predicates and(String condition) {
             return new Predicates(clause + " and " + condition, params);
+        }
+
+        Predicates and(String condition, String param, Object value) {
+
+            Map<String, Object> nextParams = new LinkedHashMap<>(params);
+            nextParams.put(param, value);
+
+            return new Predicates(clause + " and " + condition, nextParams);
         }
     }
 }

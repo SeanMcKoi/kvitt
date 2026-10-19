@@ -7,6 +7,7 @@ import {
     getSpendingByMonthAndCategory,
     getSpendingByStore,
     getSpendingSummary,
+    getTopItems,
 } from "../services/analyticsService";
 import type {
     AnalyticsFilter,
@@ -16,6 +17,7 @@ import type {
     MonthlySpent,
     SpendingSummary,
     StoreSpent,
+    TopItem,
 } from "../services/analyticsService";
 
 export interface AnalyticsQuery {
@@ -32,7 +34,11 @@ export interface AnalyticsData {
     months: MonthlySpent[];
     monthCategories: MonthlyCategorySpent[];
     days: DailySpent[];
+    topItemsBySpend: TopItem[];
+    topItemsByCount: TopItem[];
 }
+
+const TOP_ITEMS = 10;
 
 interface LoadState {
     query: AnalyticsQuery;
@@ -63,11 +69,33 @@ export function useAnalytics(
             getSpendingByMonth(userId, token, chart, signal),
             getSpendingByMonthAndCategory(userId, token, chart, signal),
             getSpendingByDay(userId, token, filter, signal),
+            getTopItems(userId, token, filter, "spend", TOP_ITEMS, signal),
+            getTopItems(userId, token, filter, "count", TOP_ITEMS, signal),
         ])
-            .then(([summary, previousSummary, categories, stores, months, monthCategories, days]) => {
+            .then(([
+                summary,
+                previousSummary,
+                categories,
+                stores,
+                months,
+                monthCategories,
+                days,
+                topItemsBySpend,
+                topItemsByCount,
+            ]) => {
                 setState({
                     query,
-                    data: { summary, previousSummary, categories, stores, months, monthCategories, days },
+                    data: {
+                        summary,
+                        previousSummary,
+                        categories,
+                        stores,
+                        months,
+                        monthCategories,
+                        days,
+                        topItemsBySpend,
+                        topItemsByCount,
+                    },
                     error: "",
                 });
             })

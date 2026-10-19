@@ -4,14 +4,17 @@ import com.backend.analyticsservice.analysis.dto.CategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.DailySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlyCategorySpendDto;
 import com.backend.analyticsservice.analysis.dto.MonthlySpendDto;
+import com.backend.analyticsservice.analysis.dto.PricePointDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
+import com.backend.analyticsservice.analysis.dto.TopItemDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -80,6 +83,28 @@ public class AnalyticsController {
     ) {
         return ResponseEntity.ok(
                 analyticsService.getSpendingByDay(userId, filter)
+        );
+    }
+
+    @GetMapping("/user/{userId}/items/top")
+    public ResponseEntity<List<TopItemDto>> getTopItems(
+            @PathVariable Long userId,
+            @ModelAttribute AnalyticsFilter filter,
+            @RequestParam(defaultValue = "spend") String sort,
+            @RequestParam(defaultValue = "10") int limit
+    ) {
+        return ResponseEntity.ok(
+                analyticsService.getTopItems(userId, filter, ItemSort.from(sort), limit)
+        );
+    }
+
+    @GetMapping("/user/{userId}/items/price-history")
+    public ResponseEntity<List<PricePointDto>> getPriceHistory(
+            @PathVariable Long userId,
+            @RequestParam String name
+    ) {
+        return ResponseEntity.ok(
+                analyticsService.getPriceHistory(userId, name)
         );
     }
 }

@@ -5,7 +5,7 @@ import type { User } from "../types/auth";
 import { useAnalytics } from "../hooks/useAnalytics";
 import type { AnalyticsQuery } from "../hooks/useAnalytics";
 import { useMonthlyBudget } from "../hooks/useMonthlyBudget";
-import { getSpendingByStore } from "../services/analyticsService";
+import { getPriceHistory, getSpendingByStore } from "../services/analyticsService";
 
 import ActiveFilters from "../components/analytics/ActiveFilters";
 import AnalyticsSkeleton from "../components/analytics/AnalyticsSkeleton";
@@ -15,6 +15,7 @@ import MonthlyChart from "../components/analytics/MonthlyChart";
 import PeriodPicker from "../components/analytics/PeriodPicker";
 import SpendingHeatmap from "../components/analytics/SpendingHeatmap";
 import StoreTable from "../components/analytics/StoreTable";
+import TopItems from "../components/analytics/TopItems";
 
 import { categoryColorMap } from "../utils/chartColors";
 import { formatDateRange } from "../utils/format";
@@ -282,6 +283,12 @@ export default function AnalyticsPage({
                                     onSelect={(value) => toggleParam("store", value)}
                                 />
                             </section>
+
+                            <TopItems
+                                bySpend={data.topItemsBySpend}
+                                byCount={data.topItemsByCount}
+                                loadPriceHistory={(itemName) => getPriceHistory(user.id, token, itemName)}
+                            />
 
                             <SpendingHeatmap
                                 days={data.days}

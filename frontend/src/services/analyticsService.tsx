@@ -36,6 +36,24 @@ export interface DailySpent {
     receiptCount: number;
 }
 
+export interface TopItem {
+    name: string;
+    totalSpent: number;
+    purchaseCount: number;
+    totalQuantity: number;
+    averageUnitPrice: number | null;
+    lastUnitPrice: number | null;
+    lastPurchased: string | null;
+}
+
+export type ItemSort = "spend" | "count";
+
+export interface PricePoint {
+    date: string;
+    storeName: string | null;
+    unitPrice: number;
+}
+
 export interface AnalyticsFilter {
     from?: string | null;
     to?: string | null;
@@ -44,13 +62,13 @@ export interface AnalyticsFilter {
 }
 
 function toQueryString(
-    filter: AnalyticsFilter
+    values: object
 ) {
     const params = new URLSearchParams();
 
-    for (const [key, value] of Object.entries(filter)) {
-        if (value) {
-            params.set(key, value);
+    for (const [key, value] of Object.entries(values)) {
+        if (value !== null && value !== undefined && value !== "") {
+            params.set(key, String(value));
         }
     }
 
@@ -62,12 +80,12 @@ function toQueryString(
 async function getAnalytics<T>(
     path: string,
     token: string,
-    filter: AnalyticsFilter,
+    params: object,
     signal?: AbortSignal
 ): Promise<T> {
 
     const response = await fetch(
-        `${API_URL}/analytics${path}${toQueryString(filter)}`,
+        `${API_URL}/analytics${path}${toQueryString(params)}`,
         {
             headers: {
                 Authorization: `Bearer ${token}`,
@@ -165,6 +183,36 @@ export function getSpendingByDay(
         `/user/${userId}/by-day`,
         token,
         filter,
+        signal
+    );
+}
+
+export function getTopItems(
+    userId: number,
+    token: string,
+    filter: AnalyticsFilter = {},
+    sort: ItemSort = "spend",
+    limit = 10,
+    signal?: AbortSignal
+): Promise<TopItem[]> {
+    return getAnalytics(
+        `/user/${userId}/items/top`,
+        token,
+        { ...filter, sort, limit },
+        signal
+    );
+}
+
+export function getPriceHistory(
+    userId: number,
+    token: string,
+    itemName: string,
+    signal?: AbortSignal
+): Promise<PricePoint[]> {
+    return getAnalytics(
+        `/user/${userId}/items/price-history`,
+        token,
+        { name: itemName },
         signal
     );
 }
