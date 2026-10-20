@@ -1,15 +1,14 @@
-
 services:
 
   consul:
     image: hashicorp/consul:1.18
     container_name: kvitt-consul
     ports:
-      - "8500:8500"
-      - "8600:8600/udp"
+      - "127.0.0.1:8500:8500"
+      - "127.0.0.1:8600:8600/udp"
     command: "agent -server -ui -node=server-1 -bootstrap-expect=1 -client=0.0.0.0"
     healthcheck:
-      test: ["CMD", "consul", "members"]
+      test: [ "CMD", "consul", "members" ]
       interval: 5s
       timeout: 5s
       retries: 3
@@ -18,8 +17,8 @@ services:
     image: apache/kafka:4.1.0
     container_name: kafka
     ports:
-      - "9092:9092"
-      - "29092:29092"
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:29092:29092"
     environment:
       KAFKA_NODE_ID: 1
       CLUSTER_ID: kvitt-local-cluster
@@ -38,7 +37,7 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1"]
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1" ]
       interval: 10s
       timeout: 10s
       retries: 15
@@ -75,7 +74,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - auth-db-data:/var/lib/postgresql/data
 
@@ -90,7 +89,7 @@ services:
       auth-db:
         condition: service_started
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       CONSUL_HOST: kvitt-consul
       DB_HOST: auth-db
@@ -110,7 +109,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - receipt-db-data:/var/lib/postgresql/data
 
@@ -129,7 +128,7 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     environment:
       CONSUL_HOST: kvitt-consul
       DB_HOST: receipt-db
@@ -150,7 +149,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - analytics-db-data:/var/lib/postgresql/data
 
@@ -167,7 +166,7 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     environment:
       CONSUL_HOST: kvitt-consul
       DB_HOST: analytics-db
@@ -187,7 +186,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5436:5432"
+      - "127.0.0.1:5436:5432"
     volumes:
       - budget-db-data:/var/lib/postgresql/data
 
@@ -204,7 +203,7 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     environment:
       CONSUL_HOST: kvitt-consul
       SPRING_PROFILES_ACTIVE: kafka
@@ -223,7 +222,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5437:5432"
+      - "127.0.0.1:5437:5432"
     volumes:
       - notification-db-data:/var/lib/postgresql/data
 
@@ -240,7 +239,7 @@ services:
       kafka:
         condition: service_healthy
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     environment:
       CONSUL_HOST: kvitt-consul
       SPRING_PROFILES_ACTIVE: kafka
