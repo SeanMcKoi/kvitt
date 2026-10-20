@@ -11,39 +11,34 @@ const RECEIPT_CREATED = "kvitt:receipt-created";
 
 const receiptEvents = new EventTarget();
 
-function subscribe<T>(
-    type: string,
-    listener: (detail: T) => void
-): () => void {
-    const handler = (event: Event) =>
-        listener((event as CustomEvent<T>).detail);
+function subscribe<T>(type: string, listener: (detail: T) => void): () => void {
+  const handler = (event: Event) => listener((event as CustomEvent<T>).detail);
 
-    receiptEvents.addEventListener(type, handler);
+  receiptEvents.addEventListener(type, handler);
 
-    return () =>
-        receiptEvents.removeEventListener(type, handler);
+  return () => receiptEvents.removeEventListener(type, handler);
 }
 
 export function emitScanSubmitted(scanId: string) {
-    receiptEvents.dispatchEvent(
-        new CustomEvent(SCAN_SUBMITTED, { detail: scanId })
-    );
+  receiptEvents.dispatchEvent(
+    new CustomEvent(SCAN_SUBMITTED, { detail: scanId }),
+  );
 }
 
 export function onScanSubmitted(
-    listener: (scanId: string) => void
+  listener: (scanId: string) => void,
 ): () => void {
-    return subscribe(SCAN_SUBMITTED, listener);
+  return subscribe(SCAN_SUBMITTED, listener);
 }
 
 export function emitReceiptCreated(receipt: Receipt) {
-    receiptEvents.dispatchEvent(
-        new CustomEvent(RECEIPT_CREATED, { detail: receipt })
-    );
+  receiptEvents.dispatchEvent(
+    new CustomEvent(RECEIPT_CREATED, { detail: receipt }),
+  );
 }
 
 export function onReceiptCreated(
-    listener: (receipt: Receipt) => void
+  listener: (receipt: Receipt) => void,
 ): () => void {
-    return subscribe(RECEIPT_CREATED, listener);
+  return subscribe(RECEIPT_CREATED, listener);
 }

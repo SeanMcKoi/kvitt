@@ -3,98 +3,95 @@ import type { AppNotification } from "../types/notification";
 const API_URL = "http://localhost:8080/api";
 
 export async function getNotifications(
-    userId: number,
-    token: string
+  userId: number,
+  token: string,
 ): Promise<AppNotification[]> {
-    const response = await fetch(`${API_URL}/notifications`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-            "X-User-Id": userId.toString(),
-        },
-    });
+  const response = await fetch(`${API_URL}/notifications`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-User-Id": userId.toString(),
+    },
+  });
 
-    if (!response.ok) {
-        const errorText = await response.text();
+  if (!response.ok) {
+    const errorText = await response.text();
 
-        throw new Error(
-            `Failed to fetch notifications: ${response.status} ${errorText}`
-        );
-    }
+    throw new Error(
+      `Failed to fetch notifications: ${response.status} ${errorText}`,
+    );
+  }
 
-    return response.json();
+  return response.json();
 }
 
 export async function markNotificationRead(
-    notificationId: number,
-    userId: number,
-    token: string
+  notificationId: number,
+  userId: number,
+  token: string,
 ): Promise<AppNotification> {
-    const response = await fetch(
-        `${API_URL}/notifications/${notificationId}/read`,
-        {
-            method: "PUT",
-            headers: {
-                Authorization: `Bearer ${token}`,
-                "X-User-Id": userId.toString(),
-            },
-        }
+  const response = await fetch(
+    `${API_URL}/notifications/${notificationId}/read`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-User-Id": userId.toString(),
+      },
+    },
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+
+    throw new Error(
+      `Failed to mark notification as read: ${response.status} ${errorText}`,
     );
+  }
 
-    if (!response.ok) {
-        const errorText = await response.text();
-
-        throw new Error(
-            `Failed to mark notification as read: ${response.status} ${errorText}`
-        );
-    }
-
-    return response.json();
+  return response.json();
 }
 
 export async function markAllNotificationsRead(
-    userId: number,
-    token: string
+  userId: number,
+  token: string,
 ): Promise<void> {
-    const response = await fetch(`${API_URL}/notifications/read-all`, {
-        method: "PUT",
-        headers: {
-            Authorization: `Bearer ${token}`,
-            "X-User-Id": userId.toString(),
-        },
-    });
+  const response = await fetch(`${API_URL}/notifications/read-all`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-User-Id": userId.toString(),
+    },
+  });
 
-    if (!response.ok) {
-        const errorText = await response.text();
+  if (!response.ok) {
+    const errorText = await response.text();
 
-        throw new Error(
-            `Failed to mark notifications as read: ${response.status} ${errorText}`
-        );
-    }
+    throw new Error(
+      `Failed to mark notifications as read: ${response.status} ${errorText}`,
+    );
+  }
 }
 
 export async function dismissNotification(
-    notificationId: number,
-    userId: number,
-    token: string
+  notificationId: number,
+  userId: number,
+  token: string,
 ): Promise<void> {
-    const response = await fetch(
-        `${API_URL}/notifications/${notificationId}`,
-        {
-            method: "DELETE",
-            headers: {
-                Authorization: `Bearer ${token}`,
-                "X-User-Id": userId.toString(),
-            },
-        }
+  const response = await fetch(`${API_URL}/notifications/${notificationId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-User-Id": userId.toString(),
+    },
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+
+    throw new Error(
+      `Failed to dismiss notification: ${response.status} ${errorText}`,
     );
-
-    if (!response.ok) {
-        const errorText = await response.text();
-
-        throw new Error(
-            `Failed to dismiss notification: ${response.status} ${errorText}`
-        );
-    }
+  }
 }
 
 /**
@@ -107,58 +104,54 @@ export async function dismissNotification(
  * Authorization header, and a token in the URL would end up in logs.
  */
 export async function listenToNotificationStream(
-    userId: number,
-    token: string,
-    onEvent: (eventName: string) => void,
-    signal: AbortSignal
+  userId: number,
+  token: string,
+  onEvent: (eventName: string) => void,
+  signal: AbortSignal,
 ): Promise<void> {
-    const response = await fetch(`${API_URL}/notifications/stream`, {
-        headers: {
-            Accept: "text/event-stream",
-            Authorization: `Bearer ${token}`,
-            "X-User-Id": userId.toString(),
-        },
-        signal,
-    });
+  const response = await fetch(`${API_URL}/notifications/stream`, {
+    headers: {
+      Accept: "text/event-stream",
+      Authorization: `Bearer ${token}`,
+      "X-User-Id": userId.toString(),
+    },
+    signal,
+  });
 
-    if (!response.ok || !response.body) {
-        throw new Error(
-            `Failed to open notification stream: ${response.status}`
-        );
+  if (!response.ok || !response.body) {
+    throw new Error(`Failed to open notification stream: ${response.status}`);
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+
+  let buffer = "";
+
+  for (;;) {
+    const { value, done } = await reader.read();
+
+    if (done) {
+      return;
     }
 
-    const reader = response.body
-        .pipeThrough(new TextDecoderStream())
-        .getReader();
+    buffer += value.replace(/\r\n/g, "\n");
 
-    let buffer = "";
+    // Events are separated by a blank line
+    let boundary = buffer.indexOf("\n\n");
 
-    for (;;) {
-        const { value, done } = await reader.read();
+    while (boundary >= 0) {
+      const block = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
 
-        if (done) {
-            return;
-        }
+      const eventLine = block
+        .split("\n")
+        .find((line) => line.startsWith("event:"));
 
-        buffer += value.replace(/\r\n/g, "\n");
+      // Lines starting with ":" are keep-alive comments
+      if (eventLine) {
+        onEvent(eventLine.slice("event:".length).trim());
+      }
 
-        // Events are separated by a blank line
-        let boundary = buffer.indexOf("\n\n");
-
-        while (boundary >= 0) {
-            const block = buffer.slice(0, boundary);
-            buffer = buffer.slice(boundary + 2);
-
-            const eventLine = block
-                .split("\n")
-                .find((line) => line.startsWith("event:"));
-
-            // Lines starting with ":" are keep-alive comments
-            if (eventLine) {
-                onEvent(eventLine.slice("event:".length).trim());
-            }
-
-            boundary = buffer.indexOf("\n\n");
-        }
+      boundary = buffer.indexOf("\n\n");
     }
+  }
 }
