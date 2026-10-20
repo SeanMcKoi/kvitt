@@ -38,9 +38,9 @@ export default function Navbar({ userEmail, onLogout, actions }: NavbarProps) {
         <img
           src="/logo.png"
           alt="Kvitt Logo"
-          className="h-8 w-8 object-contain"
+          className="h-13 w-13 object-contain"
         />
-        <span className="text-2xl font-bold tracking-tight text-slate-900">
+        <span className="text-4xl font-bold tracking-tight text-slate-900">
           Kvitt
         </span>
       </button>
