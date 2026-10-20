@@ -16,7 +16,11 @@ import java.util.regex.Pattern;
 @Component
 public class NorgesGruppenStrategy implements ReceiptParsingStrategy {
 
-    private final ItemCategorizer categorizer = new ItemCategorizer();
+    private final ItemCategorizer categorizer;
+
+    public NorgesGruppenStrategy(ItemCategorizer categorizer) {
+        this.categorizer = categorizer;
+    }
 
     // Matches item name, optional tax rate, and price (standard comma/dot or 3-5 digit integer)
     private static final Pattern ITEM_PATTERN = Pattern.compile(
