@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.awt.image.Raster;
 import java.awt.image.WritableRaster;
 import java.io.IOException;
@@ -70,7 +71,7 @@ public class OcrService {
 
         // 2. FALLBACK: Tesseract OCR + Local Regex Parser
         log.info("========== START TESSERACT FALLBACK PARSING ==========");
-        BufferedImage original = ImageIO.read(file.getInputStream());
+        BufferedImage original = ImageIO.read(new ByteArrayInputStream(imageBytes));
         if (original == null) {
             throw new IOException("Could not read image file");
         }
