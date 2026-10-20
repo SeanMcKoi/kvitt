@@ -1,0 +1,365 @@
+{
+  "kiwi_solli": {
+    "files": [
+      "kiwi_solli.png",
+      "kiwi_solli_photo.jpg"
+    ],
+    "merchant": "KIWI",
+    "date": "2026-10-18",
+    "total": "592.60",
+    "items": [
+      {
+        "name": "TINE LETTMELK 1L",
+        "price": "22.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "GROVBRØD HJEMMEBAKT 750G",
+        "price": "39.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "NORVEGIA 1KG",
+        "price": "129.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "EGG 12STK FRITTGÅENDE",
+        "price": "54.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "KYLLINGFILET 1KG F.PRICE",
+        "price": "119.00",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "BANANER",
+        "price": "23.60",
+        "quantity": "0.846",
+        "vat": 15
+      },
+      {
+        "name": "COCA-COLA ZERO 1,5L",
+        "price": "32.90",
+        "quantity": "1",
+        "vat": 15,
+        "pant": "3.00"
+      },
+      {
+        "name": "TACOKRYDDER 28G",
+        "price": "9.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "TORTILLA 8STK ORIGINAL",
+        "price": "24.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "RØMME LETT 300G",
+        "price": "21.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "FREIA MELKESJOKOLADE 200G",
+        "price": "44.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "TOALETTPAPIR 8PK",
+        "price": "64.90",
+        "quantity": "1",
+        "vat": 25
+      }
+    ]
+  },
+  "rema_grunerlokka": {
+    "files": [
+      "rema_grunerlokka.png",
+      "rema_grunerlokka_photo.jpg"
+    ],
+    "merchant": "REMA 1000",
+    "date": "2026-10-12",
+    "total": "336.40",
+    "items": [
+      {
+        "name": "LETTMELK 1,75L",
+        "price": "29.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "KNEKKEBRØD GROVT 520G",
+        "price": "32.40",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "PÅLEGGSKINKE 200G",
+        "price": "34.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "GULROT 1 KG BEGER",
+        "price": "19.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "AVOKADO 2PK",
+        "price": "29.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "PASTA PENNE 1KG",
+        "price": "22.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "TOMATSAUS BASILIKUM 500G",
+        "price": "18.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "KAFFE FILTERMALT 500G",
+        "price": "69.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "PEPSI MAX 0,5L",
+        "price": "22.90",
+        "quantity": "1",
+        "vat": 15,
+        "pant": "2.00"
+      },
+      {
+        "name": "OPPVASKMIDDEL 500ML",
+        "price": "27.90",
+        "quantity": "1",
+        "vat": 25
+      },
+      {
+        "name": "TANNKREM 75ML",
+        "price": "24.90",
+        "quantity": "1",
+        "vat": 25
+      }
+    ]
+  },
+  "meny_majorstuen": {
+    "files": [
+      "meny_majorstuen.png"
+    ],
+    "merchant": "MENY",
+    "date": "2026-10-15",
+    "total": "563.20",
+    "items": [
+      {
+        "name": "LAKSEFILET FERSK",
+        "price": "102.59",
+        "quantity": "0.412",
+        "vat": 15
+      },
+      {
+        "name": "POTET ALMUE",
+        "price": "28.26",
+        "quantity": "1.135",
+        "vat": 15
+      },
+      {
+        "name": "EPLER RØDE",
+        "price": "27.45",
+        "quantity": "0.688",
+        "vat": 15
+      },
+      {
+        "name": "YOGHURT VANILJE 4X125G",
+        "price": "53.80",
+        "quantity": "2",
+        "vat": 15
+      },
+      {
+        "name": "SURDEIGSBRØD",
+        "price": "52.00",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "JARLSBERG 450G",
+        "price": "79.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "SMØR 250G",
+        "price": "39.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "SITRON",
+        "price": "15.80",
+        "quantity": "2",
+        "vat": 15
+      },
+      {
+        "name": "KVIKK LUNSJ 6PK",
+        "price": "49.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "FARRIS NATURELL 1,5L",
+        "price": "74.70",
+        "quantity": "3",
+        "vat": 15,
+        "pant": "9.00"
+      },
+      {
+        "name": "SERVIETTER 50STK",
+        "price": "29.90",
+        "quantity": "1",
+        "vat": 25
+      }
+    ]
+  },
+  "coop_extra_lillestrom": {
+    "files": [
+      "coop_extra_lillestrom.png"
+    ],
+    "merchant": "COOP EXTRA",
+    "date": "2026-10-08",
+    "total": "395.90",
+    "items": [
+      {
+        "name": "HELMELK 1L",
+        "price": "21.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "FULLKORNSPASTA 500G",
+        "price": "19.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "KJØTTDEIG 400G",
+        "price": "49.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "LØK GUL 1KG",
+        "price": "17.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "HVITLØK 3PK",
+        "price": "14.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "KNUSTE TOMATER 400G",
+        "price": "23.80",
+        "quantity": "2",
+        "vat": 15
+      },
+      {
+        "name": "PARMESAN 100G",
+        "price": "44.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "APPELSINJUICE 1L",
+        "price": "32.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "VASKEPULVER COLOR 1KG",
+        "price": "89.90",
+        "quantity": "1",
+        "vat": 25
+      },
+      {
+        "name": "KATTEMAT 12X85G",
+        "price": "79.90",
+        "quantity": "1",
+        "vat": 25
+      }
+    ]
+  },
+  "bunnpris_moldegata": {
+    "files": [
+      "bunnpris_moldegata.png",
+      "bunnpris_moldegata_photo.jpg"
+    ],
+    "merchant": "BUNNPRIS",
+    "date": "2026-10-03",
+    "total": "249.20",
+    "items": [
+      {
+        "name": "SOLO 0,5L",
+        "price": "24.90",
+        "quantity": "1",
+        "vat": 15,
+        "pant": "2.00"
+      },
+      {
+        "name": "SKOLEBRØD",
+        "price": "37.80",
+        "quantity": "2",
+        "vat": 15
+      },
+      {
+        "name": "GRILLPØLSER 600G",
+        "price": "54.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "PØLSEBRØD 8STK",
+        "price": "22.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "SENNEP 490G",
+        "price": "26.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "KETCHUP 1KG",
+        "price": "39.90",
+        "quantity": "1",
+        "vat": 15
+      },
+      {
+        "name": "POTETGULL SALT 250G",
+        "price": "39.90",
+        "quantity": "1",
+        "vat": 15
+      }
+    ]
+  }
+}
