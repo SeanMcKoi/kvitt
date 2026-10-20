@@ -17,14 +17,10 @@ interface ReceiptData {
   items: CreateReceiptItem[];
 }
 
-export async function getReceipts(
-  userId: number,
-  token: string,
-): Promise<Receipt[]> {
+export async function getReceipts(token: string): Promise<Receipt[]> {
   const response = await fetch(`${API_URL}/receipts`, {
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -39,14 +35,10 @@ export async function getReceipts(
   return response.json();
 }
 
-export async function getMerchants(
-  userId: number,
-  token: string,
-): Promise<string[]> {
+export async function getMerchants(token: string): Promise<string[]> {
   const response = await fetch(`${API_URL}/receipts/merchants`, {
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -67,7 +59,6 @@ export async function getMerchants(
  */
 export async function scanReceipt(
   file: File,
-  userId: number,
   token: string,
 ): Promise<ReceiptScan> {
   const formData = new FormData();
@@ -78,7 +69,6 @@ export async function scanReceipt(
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
     body: formData,
   });
@@ -96,7 +86,6 @@ export async function scanReceipt(
 
 export async function getScans(
   statuses: ScanStatus[],
-  userId: number,
   token: string,
 ): Promise<ReceiptScan[]> {
   const query = statuses.map((status) => `status=${status}`).join("&");
@@ -104,7 +93,6 @@ export async function getScans(
   const response = await fetch(`${API_URL}/receipts/scans?${query}`, {
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -119,13 +107,11 @@ export async function getScans(
 
 export async function getScan(
   scanId: string,
-  userId: number,
   token: string,
 ): Promise<ReceiptScan> {
   const response = await fetch(`${API_URL}/receipts/scans/${scanId}`, {
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -145,7 +131,6 @@ export async function getScan(
 export async function submitScan(
   scanId: string,
   receipt: ReceiptData,
-  userId: number,
   token: string,
 ): Promise<{ receipt: Receipt; created: boolean }> {
   const response = await fetch(`${API_URL}/receipts/scans/${scanId}/submit`, {
@@ -153,7 +138,6 @@ export async function submitScan(
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
     body: JSON.stringify({
       storeName: receipt.storeName,
@@ -178,14 +162,12 @@ export async function submitScan(
 
 export async function retryScan(
   scanId: string,
-  userId: number,
   token: string,
 ): Promise<ReceiptScan> {
   const response = await fetch(`${API_URL}/receipts/scans/${scanId}/retry`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -200,14 +182,12 @@ export async function retryScan(
 
 export async function discardScan(
   scanId: string,
-  userId: number,
   token: string,
 ): Promise<void> {
   const response = await fetch(`${API_URL}/receipts/scans/${scanId}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -222,7 +202,6 @@ export async function createReceipt(
   storeName: string,
   totalAmount: number,
   items: CreateReceiptItem[],
-  userId: number,
   token: string,
   receiptDate?: string | null,
   location?: string | null,
@@ -232,7 +211,6 @@ export async function createReceipt(
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
     body: JSON.stringify({
       storeName,
@@ -257,7 +235,6 @@ export async function createReceipt(
 export async function updateReceipt(
   receiptId: number,
   receipt: ReceiptData,
-  userId: number,
   token: string,
 ): Promise<Receipt> {
   const response = await fetch(`${API_URL}/receipts/${receiptId}`, {
@@ -265,7 +242,6 @@ export async function updateReceipt(
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
     body: JSON.stringify({
       storeName: receipt.storeName,
@@ -289,14 +265,12 @@ export async function updateReceipt(
 
 export async function deleteReceipt(
   receiptId: number,
-  userId: number,
   token: string,
 ): Promise<void> {
   const response = await fetch(`${API_URL}/receipts/${receiptId}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 

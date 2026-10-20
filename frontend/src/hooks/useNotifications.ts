@@ -26,7 +26,6 @@ const STREAM_RETRY_MIN_MS = 2000;
 const STREAM_RETRY_MAX_MS = 30000;
 
 export function useNotifications(
-  userId: number,
   token: string,
   onNewNotifications: (notifications: AppNotification[]) => void,
 ) {
@@ -77,8 +76,8 @@ export function useNotifications(
     async function poll() {
       try {
         const [data, activeScans] = await Promise.all([
-          getNotifications(userId, token),
-          getScans(["QUEUED", "PROCESSING"], userId, token),
+          getNotifications(token),
+          getScans(["QUEUED", "PROCESSING"], token),
         ]);
 
         if (cancelled) {
@@ -155,7 +154,7 @@ export function useNotifications(
       window.clearTimeout(timer);
       unsubscribe();
     };
-  }, [userId, token]);
+  }, [token]);
 
   // Live updates: the server sends "changed" whenever this user's
   // notifications change (in any tab), and the list is reloaded at once.
@@ -168,7 +167,6 @@ export function useNotifications(
     async function connect() {
       try {
         await listenToNotificationStream(
-          userId,
           token,
           (eventName) => {
             if (eventName === "ready") {
@@ -211,7 +209,7 @@ export function useNotifications(
       window.clearTimeout(retryTimer);
       controller.abort();
     };
-  }, [userId, token]);
+  }, [token]);
 
   const hide = useCallback((notification: AppNotification) => {
     hiddenRef.current.set(notification.id, notification.createdAt);
@@ -232,12 +230,12 @@ export function useNotifications(
       );
 
       try {
-        await markNotificationRead(notificationId, userId, token);
+        await markNotificationRead(notificationId, token);
       } catch (error) {
         console.error("Error marking notification as read:", error);
       }
     },
-    [userId, token],
+    [token],
   );
 
   const markAllRead = useCallback(async () => {
@@ -249,11 +247,11 @@ export function useNotifications(
     );
 
     try {
-      await markAllNotificationsRead(userId, token);
+      await markAllNotificationsRead(token);
     } catch (error) {
       console.error("Error marking notifications as read:", error);
     }
-  }, [userId, token]);
+  }, [token]);
 
   /**
    * Removes a notification. For a receipt notification this discards the
@@ -266,9 +264,9 @@ export function useNotifications(
 
       try {
         if (notification.scanId) {
-          await discardScan(notification.scanId, userId, token);
+          await discardScan(notification.scanId, token);
         } else {
-          await dismissNotification(notification.id, userId, token);
+          await dismissNotification(notification.id, token);
         }
       } catch (error) {
         // e.g. the scan was already saved as a receipt: just hide it
@@ -277,12 +275,10 @@ export function useNotifications(
           error,
         );
 
-        await dismissNotification(notification.id, userId, token).catch(
-          () => {},
-        );
+        await dismissNotification(notification.id, token).catch(() => {});
       }
     },
-    [hide, userId, token],
+    [hide, token],
   );
 
   /** Queues a failed scan again, using the image receipt-service kept. */
@@ -295,7 +291,7 @@ export function useNotifications(
       hide(notification);
 
       try {
-        await retryScan(notification.scanId, userId, token);
+        await retryScan(notification.scanId, token);
       } catch (error) {
         console.error("Error retrying scan:", error);
 
@@ -306,7 +302,7 @@ export function useNotifications(
 
       scheduleRef.current(500);
     },
-    [hide, userId, token],
+    [hide, token],
   );
 
   const unreadCount = notifications.filter(

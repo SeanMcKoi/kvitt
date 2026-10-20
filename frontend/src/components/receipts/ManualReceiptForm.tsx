@@ -5,7 +5,6 @@ import { createReceipt } from "../../services/receiptService";
 import type { Receipt } from "../../types/receipt";
 
 interface ManualReceiptFormProps {
-  userId: number;
   token: string;
   onReceiptAdded: (receipt: Receipt) => void;
 }
@@ -17,7 +16,6 @@ interface ManualReceiptItem {
 }
 
 export default function ManualReceiptForm({
-  userId,
   token,
   onReceiptAdded,
 }: ManualReceiptFormProps) {
@@ -144,13 +142,7 @@ export default function ManualReceiptForm({
     setIsSaving(true);
 
     try {
-      const newReceipt = await createReceipt(
-        storeName,
-        total,
-        items,
-        userId,
-        token,
-      );
+      const newReceipt = await createReceipt(storeName, total, items, token);
 
       onReceiptAdded(newReceipt);
 

@@ -33,7 +33,7 @@ export default function ReceiptsPage({ user, token }: ReceiptsPageProps) {
   useEffect(() => {
     async function fetchReceipts() {
       try {
-        const data = await getReceipts(user.id, token);
+        const data = await getReceipts(token);
 
         setReceipts(data);
       } catch (error) {
@@ -59,7 +59,7 @@ export default function ReceiptsPage({ user, token }: ReceiptsPageProps) {
 
   const handleDeleteReceipt = async (receiptId: number) => {
     try {
-      await deleteReceipt(receiptId, user.id, token);
+      await deleteReceipt(receiptId, token);
 
       setReceipts((currentReceipts) =>
         currentReceipts.filter((receipt) => receipt.id !== receiptId),
@@ -96,7 +96,6 @@ export default function ReceiptsPage({ user, token }: ReceiptsPageProps) {
             quantity: item.quantity,
             price: item.price,
           })),
-          user.id,
           token,
           receipt.receiptDate,
           receipt.location,
@@ -119,7 +118,6 @@ export default function ReceiptsPage({ user, token }: ReceiptsPageProps) {
               price: item.price,
             })),
           },
-          user.id,
           token,
         );
 
@@ -175,7 +173,6 @@ export default function ReceiptsPage({ user, token }: ReceiptsPageProps) {
           isSaving={isSaving}
           title={editMode === "ocr" ? "Review Receipt" : "Edit Receipt"}
           confirmLabel={editMode === "ocr" ? "Confirm & Save" : "Save Changes"}
-          userId={user.id}
           token={token}
           onCancel={handleCancelEdit}
           onConfirm={handleConfirmReceipt}

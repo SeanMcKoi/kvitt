@@ -5,11 +5,10 @@ import { scanReceipt } from "../../services/receiptService";
 import { emitScanSubmitted } from "../../utils/receiptEvents";
 
 interface ReceiptUploadProps {
-  userId: number;
   token: string;
 }
 
-export default function ReceiptUpload({ userId, token }: ReceiptUploadProps) {
+export default function ReceiptUpload({ token }: ReceiptUploadProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>("");
@@ -69,7 +68,7 @@ export default function ReceiptUpload({ userId, token }: ReceiptUploadProps) {
 
       setStatusMessage("Uploading receipt...");
 
-      const { scanId } = await scanReceipt(fileToUpload, userId, token);
+      const { scanId } = await scanReceipt(fileToUpload, token);
 
       emitScanSubmitted(scanId);
 

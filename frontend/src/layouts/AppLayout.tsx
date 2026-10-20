@@ -78,7 +78,7 @@ export default function AppLayout({ user, token, onLogout }: AppLayoutProps) {
     dismiss,
     retry,
     hide,
-  } = useNotifications(user.id, token, handleNewNotifications);
+  } = useNotifications(token, handleNewNotifications);
 
   const closeToast = useCallback(() => {
     setToast(null);
@@ -97,7 +97,7 @@ export default function AppLayout({ user, token, onLogout }: AppLayoutProps) {
 
     try {
       // The draft lives in receipt-service; the notification only points to it
-      const scan = await getScan(notification.scanId, user.id, token);
+      const scan = await getScan(notification.scanId, token);
 
       if (scan.status === "READY_FOR_REVIEW") {
         setReview({ notification, scan });
@@ -150,7 +150,6 @@ export default function AppLayout({ user, token, onLogout }: AppLayoutProps) {
             price: item.price,
           })),
         },
-        user.id,
         token,
       );
 
@@ -224,7 +223,6 @@ export default function AppLayout({ user, token, onLogout }: AppLayoutProps) {
           isSaving={isSaving}
           title="Verify Scanned Receipt"
           confirmLabel="Confirm & Save"
-          userId={user.id}
           token={token}
           onCancel={() => setReview(null)}
           onConfirm={handleConfirmReceipt}

@@ -15,7 +15,6 @@ interface EditReceiptModalProps {
   isSaving: boolean;
   title: string;
   confirmLabel: string;
-  userId: number;
   token: string;
   onCancel: () => void;
   onConfirm: (receipt: Receipt) => void;
@@ -33,7 +32,6 @@ export default function EditReceiptModal({
   isSaving,
   title,
   confirmLabel,
-  userId,
   token,
   onCancel,
   onConfirm,
@@ -71,7 +69,7 @@ export default function EditReceiptModal({
 
     async function fetchMerchants() {
       try {
-        const data = await getMerchants(userId, token);
+        const data = await getMerchants(token);
 
         if (cancelled) {
           return;
@@ -98,7 +96,7 @@ export default function EditReceiptModal({
     return () => {
       cancelled = true;
     };
-  }, [userId, token]);
+  }, [token]);
 
   const matchingMerchant = merchants.find(
     (merchant) => merchant.toLowerCase() === storeName.trim().toLowerCase(),

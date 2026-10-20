@@ -38,7 +38,7 @@ export default function DashboardPage({
   useEffect(() => {
     async function fetchReceipts() {
       try {
-        const data = await getReceipts(user.id, token);
+        const data = await getReceipts(token);
         setReceipts(data);
       } catch (error) {
         console.error("Error fetching receipts:", error);
@@ -89,7 +89,6 @@ export default function DashboardPage({
             price: item.price,
           })),
         },
-        user.id,
         token,
       );
 
@@ -115,7 +114,7 @@ export default function DashboardPage({
 
   const handleDeleteReceipt = async (receiptId: number) => {
     try {
-      await deleteReceipt(receiptId, user.id, token);
+      await deleteReceipt(receiptId, token);
 
       setReceipts((currentReceipts) =>
         currentReceipts.filter((receipt) => receipt.id !== receiptId),
@@ -157,13 +156,9 @@ export default function DashboardPage({
           Add Receipt
         </h2>
 
-        <ReceiptUpload userId={user.id} token={token} />
+        <ReceiptUpload token={token} />
 
-        <ManualReceiptForm
-          userId={user.id}
-          token={token}
-          onReceiptAdded={handleReceiptAdded}
-        />
+        <ManualReceiptForm token={token} onReceiptAdded={handleReceiptAdded} />
       </section>
 
       <section>
@@ -199,7 +194,6 @@ export default function DashboardPage({
           isSaving={isSavingEdit}
           title="Edit Receipt"
           confirmLabel="Save Changes"
-          userId={user.id}
           token={token}
           onCancel={handleCancelEdit}
           onConfirm={handleConfirmEdit}

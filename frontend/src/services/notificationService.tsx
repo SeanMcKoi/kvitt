@@ -3,13 +3,11 @@ import type { AppNotification } from "../types/notification";
 const API_URL = "http://localhost:8080/api";
 
 export async function getNotifications(
-  userId: number,
   token: string,
 ): Promise<AppNotification[]> {
   const response = await fetch(`${API_URL}/notifications`, {
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -26,7 +24,6 @@ export async function getNotifications(
 
 export async function markNotificationRead(
   notificationId: number,
-  userId: number,
   token: string,
 ): Promise<AppNotification> {
   const response = await fetch(
@@ -35,7 +32,6 @@ export async function markNotificationRead(
       method: "PUT",
       headers: {
         Authorization: `Bearer ${token}`,
-        "X-User-Id": userId.toString(),
       },
     },
   );
@@ -51,15 +47,11 @@ export async function markNotificationRead(
   return response.json();
 }
 
-export async function markAllNotificationsRead(
-  userId: number,
-  token: string,
-): Promise<void> {
+export async function markAllNotificationsRead(token: string): Promise<void> {
   const response = await fetch(`${API_URL}/notifications/read-all`, {
     method: "PUT",
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -74,14 +66,12 @@ export async function markAllNotificationsRead(
 
 export async function dismissNotification(
   notificationId: number,
-  userId: number,
   token: string,
 ): Promise<void> {
   const response = await fetch(`${API_URL}/notifications/${notificationId}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
   });
 
@@ -104,7 +94,6 @@ export async function dismissNotification(
  * Authorization header, and a token in the URL would end up in logs.
  */
 export async function listenToNotificationStream(
-  userId: number,
   token: string,
   onEvent: (eventName: string) => void,
   signal: AbortSignal,
@@ -113,7 +102,6 @@ export async function listenToNotificationStream(
     headers: {
       Accept: "text/event-stream",
       Authorization: `Bearer ${token}`,
-      "X-User-Id": userId.toString(),
     },
     signal,
   });
