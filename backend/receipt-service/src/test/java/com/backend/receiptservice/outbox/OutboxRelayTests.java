@@ -3,6 +3,8 @@ package com.backend.receiptservice.outbox;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.errors.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
@@ -27,7 +29,8 @@ class OutboxRelayTests {
             repository,
             kafkaTemplate,
             mock(PlatformTransactionManager.class),
-            Duration.ofDays(7)
+            Duration.ofDays(7),
+            3
     );
 
     private static OutboxEvent event(long id) {
@@ -49,7 +52,7 @@ class OutboxRelayTests {
         OutboxEvent second = event(2);
 
         when(repository.tryAcquireRelayLock()).thenReturn(true);
-        when(repository.findTop100ByPublishedAtIsNullOrderByIdAsc()).thenReturn(List.of(first, second));
+        when(repository.findTop100ByPublishedAtIsNullAndFailedAtIsNullOrderByIdAsc()).thenReturn(List.of(first, second));
         when(kafkaTemplate.send(any(), any(), any())).thenReturn(sent());
 
         relay.publishPending();
@@ -62,20 +65,54 @@ class OutboxRelayTests {
     }
 
     @Test
-    void stopsAtFirstFailureSoLaterEventsAreNotPublishedOutOfOrder() {
+    void stopsWhileKafkaIsDownWithoutCountingAttempts() {
         OutboxEvent first = event(1);
         OutboxEvent second = event(2);
 
         when(repository.tryAcquireRelayLock()).thenReturn(true);
-        when(repository.findTop100ByPublishedAtIsNullOrderByIdAsc()).thenReturn(List.of(first, second));
+        when(repository.findTop100ByPublishedAtIsNullAndFailedAtIsNullOrderByIdAsc()).thenReturn(List.of(first, second));
         when(kafkaTemplate.send(any(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Kafka is down")));
+                .thenReturn(CompletableFuture.failedFuture(new TimeoutException("Kafka is down")));
+
+        for (int run = 0; run < 5; run++) {
+            relay.publishPending();
+        }
+
+        // Only the first event is tried, so later events are never published out of order
+        verify(kafkaTemplate, times(5)).send(eq("topic"), eq("key-1"), any());
+        verify(kafkaTemplate, never()).send(eq("topic"), eq("key-2"), any());
+        assertNull(first.getPublishedAt());
+        assertEquals(0, first.getAttempts());
+        assertNull(first.getFailedAt());
+    }
+
+    @Test
+    void rejectedEventIsRetriedThenSetAsideSoTheRestGoOut() {
+        OutboxEvent poison = event(1);
+        OutboxEvent next = event(2);
+
+        when(repository.tryAcquireRelayLock()).thenReturn(true);
+        when(repository.findTop100ByPublishedAtIsNullAndFailedAtIsNullOrderByIdAsc())
+                .thenReturn(List.of(poison, next));
+        when(kafkaTemplate.send(eq("topic"), eq("key-1"), any()))
+                .thenReturn(CompletableFuture.failedFuture(new RecordTooLargeException("too large")));
+        when(kafkaTemplate.send(eq("topic"), eq("key-2"), any())).thenReturn(sent());
+
+        relay.publishPending();
+        relay.publishPending();
+
+        // Held back while the poison event still has attempts left
+        assertEquals(2, poison.getAttempts());
+        assertNull(poison.getFailedAt());
+        verify(kafkaTemplate, never()).send(eq("topic"), eq("key-2"), any());
 
         relay.publishPending();
 
-        verify(kafkaTemplate, times(1)).send(any(), any(), any());
-        assertNull(first.getPublishedAt());
-        assertNull(second.getPublishedAt());
+        assertEquals(3, poison.getAttempts());
+        assertNotNull(poison.getFailedAt());
+        assertTrue(poison.getLastError().contains("too large"));
+        assertNull(poison.getPublishedAt());
+        assertNotNull(next.getPublishedAt());
     }
 
     @Test
@@ -84,7 +121,7 @@ class OutboxRelayTests {
 
         relay.publishPending();
 
-        verify(repository, never()).findTop100ByPublishedAtIsNullOrderByIdAsc();
+        verify(repository, never()).findTop100ByPublishedAtIsNullAndFailedAtIsNullOrderByIdAsc();
         verifyNoInteractions(kafkaTemplate);
     }
 }

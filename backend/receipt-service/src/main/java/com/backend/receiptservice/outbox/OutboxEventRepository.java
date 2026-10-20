@@ -10,7 +10,7 @@ import java.util.List;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
 
-    List<OutboxEvent> findTop100ByPublishedAtIsNullOrderByIdAsc();
+    List<OutboxEvent> findTop100ByPublishedAtIsNullAndFailedAtIsNullOrderByIdAsc();
 
     // Takes a transaction-scoped Postgres advisory lock, so only one relay
     // (across all receipt-service instances) publishes at a time and events keep their order.

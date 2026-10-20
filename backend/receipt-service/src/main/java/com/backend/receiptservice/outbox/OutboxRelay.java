@@ -1,6 +1,7 @@
 package com.backend.receiptservice.outbox;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.common.errors.RetriableException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Publishes outbox events to Kafka, oldest first. An event is marked published only once
@@ -21,6 +23,9 @@ import java.util.concurrent.TimeUnit;
  *
  * - The relay stops at the first event it can't send and retries on the next run, so events
  * are never published out of order.
+ * - Except for an event Kafka itself rejects (too large, invalid topic, ...): retrying won't
+ * help, so after max-attempts it is set aside (failed_at) and the events behind it go out.
+ * Kafka being unreachable is not counted, so an outage never sets events aside.
  */
 @Slf4j
 @Component
@@ -28,22 +33,26 @@ import java.util.concurrent.TimeUnit;
 public class OutboxRelay {
 
     private static final int SEND_TIMEOUT_SECONDS = 10;
+    private static final int MAX_ERROR_LENGTH = 1000;
 
     private final OutboxEventRepository outboxEventRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final TransactionTemplate transaction;
     private final Duration retention;
+    private final int maxAttempts;
 
     public OutboxRelay(
             OutboxEventRepository outboxEventRepository,
             KafkaTemplate<String, String> kafkaTemplate,
             PlatformTransactionManager transactionManager,
-            @Value("${kvitt.outbox.retention:7d}") Duration retention
+            @Value("${kvitt.outbox.retention:7d}") Duration retention,
+            @Value("${kvitt.outbox.max-attempts:5}") int maxAttempts
     ) {
         this.outboxEventRepository = outboxEventRepository;
         this.kafkaTemplate = kafkaTemplate;
         this.transaction = new TransactionTemplate(transactionManager);
         this.retention = retention;
+        this.maxAttempts = maxAttempts;
     }
 
     @Scheduled(fixedDelayString = "${kvitt.outbox.poll-interval:500ms}")
@@ -55,7 +64,7 @@ public class OutboxRelay {
             }
 
             List<OutboxEvent> pending =
-                    outboxEventRepository.findTop100ByPublishedAtIsNullOrderByIdAsc();
+                    outboxEventRepository.findTop100ByPublishedAtIsNullAndFailedAtIsNullOrderByIdAsc();
 
             for (OutboxEvent event : pending) {
                 try {
@@ -79,16 +88,75 @@ public class OutboxRelay {
                     return;
 
                 } catch (Exception e) {
-                    log.warn(
-                            "Could not publish outbox event #{} '{}'; will retry: {}",
-                            event.getId(),
-                            event.getEventType(),
-                            e.getMessage()
-                    );
-                    return;
+                    if (isTransient(e)) {
+                        log.warn(
+                                "Could not publish outbox event #{} '{}'; will retry: {}",
+                                event.getId(),
+                                event.getEventType(),
+                                e.getMessage()
+                        );
+                        return;
+                    }
+
+                    if (!recordRejection(event, e)) {
+                        return;
+                    }
                 }
             }
         });
+    }
+
+    /**
+     * Counts a send Kafka rejected. Returns true if the event was set aside, so the relay can go
+     * on with the events behind it.
+     */
+    private boolean recordRejection(OutboxEvent event, Exception e) {
+        String error = String.valueOf(rootCause(e));
+
+        event.setAttempts(event.getAttempts() + 1);
+        event.setLastError(error.length() > MAX_ERROR_LENGTH ? error.substring(0, MAX_ERROR_LENGTH) : error);
+
+        if (event.getAttempts() < maxAttempts) {
+            log.warn(
+                    "Kafka rejected outbox event #{} '{}' (attempt {} of {}); will retry: {}",
+                    event.getId(),
+                    event.getEventType(),
+                    event.getAttempts(),
+                    maxAttempts,
+                    error
+            );
+            return false;
+        }
+
+        event.setFailedAt(LocalDateTime.now());
+
+        log.error(
+                "Giving up on outbox event #{} '{}' for {} after {} attempts; it is kept with failed_at set: {}",
+                event.getId(),
+                event.getEventType(),
+                event.getTopic(),
+                event.getAttempts(),
+                error
+        );
+        return true;
+    }
+
+    // Kafka unreachable or slow: worth retrying, and not the event's fault
+    private static boolean isTransient(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof RetriableException || cause instanceof TimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Throwable rootCause(Throwable e) {
+        Throwable cause = e;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        return cause;
     }
 
     @Scheduled(cron = "${kvitt.outbox.cleanup-cron:0 0 * * * *}")

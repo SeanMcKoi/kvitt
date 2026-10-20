@@ -37,6 +37,17 @@ public class OutboxEvent {
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
 
+    // Sends Kafka rejected; transient errors such as Kafka being down don't count
+    @Column(nullable = false)
+    private int attempts;
+
+    @Column(name = "last_error")
+    private String lastError;
+
+    // Set when the relay gave up on the event; it stays in the table for inspection
+    @Column(name = "failed_at")
+    private LocalDateTime failedAt;
+
     public OutboxEvent(String topic, String messageKey, String eventType, String payload) {
         this.topic = topic;
         this.messageKey = messageKey;
