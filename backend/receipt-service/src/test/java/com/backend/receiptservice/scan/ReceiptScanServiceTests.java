@@ -71,6 +71,7 @@ class ReceiptScanServiceTests {
         when(scanRepository.claim(eq("scan-1"), eq(ScanStatus.QUEUED), eq(ScanStatus.PROCESSING), any()))
                 .thenReturn(1);
         when(scanRepository.findById("scan-1")).thenReturn(Optional.of(scan));
+        when(scanRepository.findByIdForUpdate("scan-1")).thenReturn(Optional.of(scan));
         when(imageRepository.findById("scan-1"))
                 .thenReturn(Optional.of(new ReceiptScanImage("scan-1", new byte[]{1})));
 
@@ -113,9 +114,8 @@ class ReceiptScanServiceTests {
 
         // The user discards the scan while OCR is running
         ReceiptScan discarded = scan(ScanStatus.DISCARDED);
-        when(scanRepository.findById("scan-1"))
-                .thenReturn(Optional.of(scan))
-                .thenReturn(Optional.of(discarded));
+        when(scanRepository.findById("scan-1")).thenReturn(Optional.of(scan));
+        when(scanRepository.findByIdForUpdate("scan-1")).thenReturn(Optional.of(discarded));
 
         service.process("scan-1");
 
@@ -246,7 +246,7 @@ class ReceiptScanServiceTests {
 
         when(scanRepository.findIdsByStatusUpdatedBefore(eq(ScanStatus.QUEUED), any(), any()))
                 .thenReturn(List.of("scan-1"));
-        when(scanRepository.findById("scan-1")).thenReturn(Optional.of(queued));
+        when(scanRepository.findByIdForUpdate("scan-1")).thenReturn(Optional.of(queued));
 
         service.requestForgottenScans();
 
@@ -261,7 +261,7 @@ class ReceiptScanServiceTests {
 
         when(scanRepository.findByStatusAndProcessingStartedAtBefore(eq(ScanStatus.PROCESSING), any()))
                 .thenReturn(List.of(stale));
-        when(scanRepository.findById("scan-1")).thenReturn(Optional.of(stale));
+        when(scanRepository.findByIdForUpdate("scan-1")).thenReturn(Optional.of(stale));
 
         service.recoverStaleScans();
 

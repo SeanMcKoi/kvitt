@@ -43,7 +43,7 @@ public class Notification {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    // occurredAt of the last scan event applied, used to ignore duplicate and stale events.
-    @Column(name = "last_event_at")
-    private LocalDateTime lastEventAt;
+    // scanVersion of the last scan event applied, used to ignore duplicate and stale events.
+    @Column(name = "last_scan_version")
+    private Long lastScanVersion;
 }

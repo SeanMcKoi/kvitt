@@ -1,3 +1,6 @@
+-- One notification per receipt scan, updated as the scan moves through its lifecycle. The scan
+-- and its parsed draft live in receipt-service (receipt_scans); a notification only points to
+-- its scan by scan_id.
 CREATE TABLE notifications (
                                id BIGSERIAL PRIMARY KEY,
                                user_id BIGINT NOT NULL,
@@ -8,25 +11,13 @@ CREATE TABLE notifications (
                                is_read BOOLEAN NOT NULL DEFAULT FALSE,
                                created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    -- The receipt parsed by a completed scan, waiting for the user to verify it
-                               store_name VARCHAR(255),
-                               location VARCHAR(150),
-                               receipt_date DATE,
-                               total_amount NUMERIC(10, 2)
+    -- Resolved notifications (scan submitted, discarded or retried, or dismissed by the user)
+    -- are hidden but kept, so a redelivered event can't bring them back.
+                               resolved BOOLEAN NOT NULL DEFAULT FALSE,
+
+    -- Version of the last scan event applied, so duplicate and stale events are ignored.
+                               last_scan_version BIGINT
 );
 
-CREATE TABLE notification_draft_items (
-                                          notification_id BIGINT NOT NULL,
-                                          position INT NOT NULL,
-                                          name VARCHAR(255),
-                                          quantity NUMERIC(10, 2),
-                                          price NUMERIC(10, 2),
-                                          category VARCHAR(100),
-                                          PRIMARY KEY (notification_id, position),
-                                          CONSTRAINT fk_notification FOREIGN KEY (notification_id)
-                                              REFERENCES notifications (id)
-                                              ON DELETE CASCADE
-);
-
-CREATE INDEX idx_notifications_user_created
-    ON notifications(user_id, created_at DESC);
+CREATE INDEX idx_notifications_user_visible
+    ON notifications(user_id, resolved, created_at DESC);

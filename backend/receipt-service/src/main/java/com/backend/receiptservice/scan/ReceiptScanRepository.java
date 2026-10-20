@@ -17,13 +17,19 @@ public interface ReceiptScanRepository extends JpaRepository<ReceiptScan, String
 
     Optional<ReceiptScan> findByIdAndUserId(String id, Long userId);
 
-    /** Locks the row, so concurrent submit/discard/retry calls for one scan run one at a time. */
+    /**
+     * Locks the row, so concurrent submit/discard/retry calls for one scan run one at a time.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM ReceiptScan s WHERE s.id = :id AND s.userId = :userId")
     Optional<ReceiptScan> findByIdAndUserIdForUpdate(
             @Param("id") String id,
             @Param("userId") Long userId
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM ReceiptScan s WHERE s.id = :id")
+    Optional<ReceiptScan> findByIdForUpdate(@Param("id") String id);
 
     List<ReceiptScan> findByUserIdAndStatusInOrderByCreatedAtDesc(
             Long userId,
@@ -40,7 +46,8 @@ public interface ReceiptScanRepository extends JpaRepository<ReceiptScan, String
             SET s.status = :processing,
                 s.attempts = s.attempts + 1,
                 s.processingStartedAt = :now,
-                s.updatedAt = :now
+                s.updatedAt = :now,
+                s.version = s.version + 1
             WHERE s.id = :id AND s.status = :queued
             """)
     int claim(
@@ -50,12 +57,12 @@ public interface ReceiptScanRepository extends JpaRepository<ReceiptScan, String
             @Param("now") LocalDateTime now
     );
 
-    /** Puts a scan whose worker died back in the queue, unless something else already moved it. */
     @Modifying
     @Query("""
             UPDATE ReceiptScan s
             SET s.status = :queued,
-                s.updatedAt = :now
+                s.updatedAt = :now,
+                s.version = s.version + 1
             WHERE s.id = :id AND s.status = :processing AND s.processingStartedAt = :startedAt
             """)
     int requeue(

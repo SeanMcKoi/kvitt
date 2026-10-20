@@ -72,6 +72,7 @@ public class OutboxEventSender implements EventSender {
                 .eventType(eventType)
                 .occurredAt(LocalDateTime.now())
                 .scanId(scan.getId())
+                .scanVersion(scan.getVersion())
                 .userId(scan.getUserId())
                 .fileName(scan.getFileName())
                 .storeName(scan.getStoreName())

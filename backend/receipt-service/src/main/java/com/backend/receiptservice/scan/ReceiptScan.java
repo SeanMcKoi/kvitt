@@ -75,6 +75,9 @@ public class ReceiptScan {
     @Column(name = "processing_started_at")
     private LocalDateTime processingStartedAt;
 
+    @Column(nullable = false)
+    private Long version;
+
     public ReceiptScan(
             String id,
             Long userId,

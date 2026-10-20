@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  * A change in a receipt scan's lifecycle. receipt-service owns the scan and its parsed draft;
  * the event only carries the scan id plus a short summary (store, item count, total) that
  * consumers can show without calling receipt-service. Events are keyed by scan id, so all
- * events for one scan arrive in order.
+ * events for one scan arrive in order; scanVersion identifies redelivered ones.
  */
 @Data
 @Builder
@@ -25,6 +25,7 @@ public class ReceiptScanEvent {
     private LocalDateTime occurredAt;
 
     private String scanId;
+    private Long scanVersion;
     private Long userId;
     private String fileName;
 

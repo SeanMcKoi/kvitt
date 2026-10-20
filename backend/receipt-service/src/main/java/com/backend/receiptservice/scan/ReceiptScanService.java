@@ -185,7 +185,8 @@ public class ReceiptScanService {
      */
     private void finishProcessing(String scanId, String eventType, Consumer<ReceiptScan> outcome) {
         transaction.executeWithoutResult(status -> {
-            ReceiptScan scan = scanRepository.findById(scanId).orElse(null);
+            // Locked, so a discard running at the same time can't be overwritten
+            ReceiptScan scan = scanRepository.findByIdForUpdate(scanId).orElse(null);
 
             if (scan == null || scan.getStatus() != ScanStatus.PROCESSING) {
                 log.info("Dropping result of scan {}; it is no longer being processed", scanId);
@@ -250,7 +251,7 @@ public class ReceiptScanService {
 
         for (String scanId : forgotten) {
             transaction.executeWithoutResult(status ->
-                    scanRepository.findById(scanId)
+                    scanRepository.findByIdForUpdate(scanId)
                             .filter(scan -> scan.getStatus() == ScanStatus.QUEUED)
                             .ifPresent(scan -> {
                                 // Restarts the clock, so it isn't requested again on the next sweep

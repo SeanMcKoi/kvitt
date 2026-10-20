@@ -37,10 +37,11 @@ class NotificationServiceTests {
     private final ReceiptScanEventConsumer consumer =
             new ReceiptScanEventConsumer(notificationService);
 
-    private static ReceiptScanEvent event(String type, LocalDateTime occurredAt) {
+    private static ReceiptScanEvent event(String type, long scanVersion) {
         return ReceiptScanEvent.builder()
                 .eventType(type)
-                .occurredAt(occurredAt)
+                .occurredAt(T0)
+                .scanVersion(scanVersion)
                 .scanId("scan-1")
                 .userId(1L)
                 .build();
@@ -55,14 +56,14 @@ class NotificationServiceTests {
         return captor.getValue();
     }
 
-    private Notification existing(NotificationType type, LocalDateTime lastEventAt) {
+    private Notification existing(NotificationType type, long lastScanVersion) {
         Notification notification = new Notification();
         notification.setUserId(1L);
         notification.setScanId("scan-1");
         notification.setType(type);
         notification.setTitle("title");
         notification.setRead(true);
-        notification.setLastEventAt(lastEventAt);
+        notification.setLastScanVersion(lastScanVersion);
 
         when(notificationRepository.findByScanId("scan-1"))
                 .thenReturn(Optional.of(notification));
@@ -72,7 +73,7 @@ class NotificationServiceTests {
 
     @Test
     void completedScanRaisesReadyNotification() {
-        ReceiptScanEvent event = event(ReceiptScanEventTypes.COMPLETED, T0);
+        ReceiptScanEvent event = event(ReceiptScanEventTypes.COMPLETED, 1);
         event.setStoreName("REMA 1000");
         event.setItemCount(2);
         event.setTotalAmount(new BigDecimal("59.8"));
@@ -86,7 +87,7 @@ class NotificationServiceTests {
         assertEquals(1L, notification.getUserId());
         assertFalse(notification.isRead());
         assertFalse(notification.isResolved());
-        assertEquals(T0, notification.getLastEventAt());
+        assertEquals(1L, notification.getLastScanVersion());
         assertEquals(
                 "Your receipt from REMA 1000 has been scanned (2 items, 59.80 kr). Check it before it's saved.",
                 notification.getMessage()
@@ -97,7 +98,7 @@ class NotificationServiceTests {
 
     @Test
     void completedScanWithoutItemsAsksUserToFillThemIn() {
-        ReceiptScanEvent event = event(ReceiptScanEventTypes.COMPLETED, T0);
+        ReceiptScanEvent event = event(ReceiptScanEventTypes.COMPLETED, 1);
         event.setStoreName("Ukjent Butikk");
         event.setItemCount(0);
 
@@ -108,7 +109,7 @@ class NotificationServiceTests {
 
     @Test
     void failedScanRaisesFailedNotification() {
-        ReceiptScanEvent event = event(ReceiptScanEventTypes.FAILED, T0);
+        ReceiptScanEvent event = event(ReceiptScanEventTypes.FAILED, 1);
         event.setErrorMessage("We couldn't read any text on the receipt.");
 
         consumer.consume(event);
@@ -121,42 +122,44 @@ class NotificationServiceTests {
 
     @Test
     void duplicateEventIsIgnored() {
-        existing(NotificationType.RECEIPT_READY, T0);
+        existing(NotificationType.RECEIPT_READY, 1);
 
-        consumer.consume(event(ReceiptScanEventTypes.COMPLETED, T0));
+        consumer.consume(event(ReceiptScanEventTypes.COMPLETED, 1));
 
         verify(notificationRepository, never()).save(any());
         verifyNoInteractions(eventPublisher);
     }
 
     @Test
-    void duplicateIsIgnoredAfterRoundTripThroughDatabasePrecision() {
-        LocalDateTime withNanos = LocalDateTime.of(2026, 10, 20, 12, 0, 0, 123_456_789);
+    void newerVersionIsAppliedEvenIfItsClockIsBehind() {
+        Notification notification = existing(NotificationType.RECEIPT_READY, 2);
 
-        // Postgres keeps microseconds, so this is what lastEventAt reads back as
-        existing(NotificationType.RECEIPT_READY, LocalDateTime.of(2026, 10, 20, 12, 0, 0, 123_456_000));
+        // Written by another receipt-service instance whose clock runs a minute slow
+        ReceiptScanEvent submitted = event(ReceiptScanEventTypes.SUBMITTED, 3);
+        submitted.setOccurredAt(T0.minusMinutes(1));
 
-        consumer.consume(event(ReceiptScanEventTypes.COMPLETED, withNanos));
+        consumer.consume(submitted);
 
-        verify(notificationRepository, never()).save(any());
+        assertTrue(notification.isResolved());
+        assertEquals(3L, notification.getLastScanVersion());
     }
 
     @Test
     void submittedScanResolvesNotification() {
-        Notification notification = existing(NotificationType.RECEIPT_READY, T0);
+        Notification notification = existing(NotificationType.RECEIPT_READY, 1);
 
-        consumer.consume(event(ReceiptScanEventTypes.SUBMITTED, T0.plusMinutes(1)));
+        consumer.consume(event(ReceiptScanEventTypes.SUBMITTED, 2));
 
         assertTrue(notification.isResolved());
-        assertEquals(T0.plusMinutes(1), notification.getLastEventAt());
+        assertEquals(2L, notification.getLastScanVersion());
     }
 
     @Test
     void redeliveredCompletedEventDoesNotReviveResolvedNotification() {
-        Notification notification = existing(NotificationType.RECEIPT_READY, T0.plusMinutes(1));
+        Notification notification = existing(NotificationType.RECEIPT_READY, 2);
         notification.setResolved(true);
 
-        consumer.consume(event(ReceiptScanEventTypes.COMPLETED, T0));
+        consumer.consume(event(ReceiptScanEventTypes.COMPLETED, 1));
 
         assertTrue(notification.isResolved());
         verify(notificationRepository, never()).save(any());
@@ -164,12 +167,12 @@ class NotificationServiceTests {
 
     @Test
     void retriedScanThatCompletesTurnsFailedIntoReady() {
-        Notification notification = existing(NotificationType.RECEIPT_SCAN_FAILED, T0);
+        Notification notification = existing(NotificationType.RECEIPT_SCAN_FAILED, 1);
 
-        consumer.consume(event(ReceiptScanEventTypes.RETRIED, T0.plusMinutes(1)));
+        consumer.consume(event(ReceiptScanEventTypes.RETRIED, 2));
         assertTrue(notification.isResolved());
 
-        consumer.consume(event(ReceiptScanEventTypes.COMPLETED, T0.plusMinutes(2)));
+        consumer.consume(event(ReceiptScanEventTypes.COMPLETED, 3));
 
         assertEquals(NotificationType.RECEIPT_READY, notification.getType());
         assertFalse(notification.isResolved());
@@ -180,7 +183,7 @@ class NotificationServiceTests {
     void discardBeforeAnyNotificationIsIgnored() {
         when(notificationRepository.findByScanId("scan-1")).thenReturn(Optional.empty());
 
-        consumer.consume(event(ReceiptScanEventTypes.DISCARDED, T0));
+        consumer.consume(event(ReceiptScanEventTypes.DISCARDED, 1));
 
         verify(notificationRepository, never()).save(any());
     }

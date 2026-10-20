@@ -10,7 +10,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.springframework.http.HttpStatus.NOT_FOUND;
@@ -75,7 +74,7 @@ public class NotificationService {
                 return;
         }
 
-        notification.setLastEventAt(eventTime(event));
+        notification.setLastScanVersion(event.getScanVersion());
         notificationRepository.save(notification);
 
         changed(event.getUserId());
@@ -133,20 +132,9 @@ public class NotificationService {
     }
 
     private static boolean isAlreadyApplied(Notification notification, ReceiptScanEvent event) {
-        return notification.getLastEventAt() != null
-                && event.getOccurredAt() != null
-                && !eventTime(event).isAfter(notification.getLastEventAt());
-    }
-
-    /**
-     * The event's time at the precision Postgres stores (microseconds). Without this, an event
-     * stamped with nanoseconds always looks newer than its own stored copy, and a redelivered
-     * duplicate would be applied again.
-     */
-    private static LocalDateTime eventTime(ReceiptScanEvent event) {
-        return event.getOccurredAt() != null
-                ? event.getOccurredAt().truncatedTo(ChronoUnit.MICROS)
-                : null;
+        return notification.getLastScanVersion() != null
+                && event.getScanVersion() != null
+                && event.getScanVersion() <= notification.getLastScanVersion();
     }
 
     // Creates the scan's notification, or shows the existing one again as new and unread.
