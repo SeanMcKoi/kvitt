@@ -225,6 +225,10 @@ export default function ReceiptsPage({
             return true;
         }
 
+        if (!receipt.receiptDate) {
+            return false;
+        }
+
         const receiptDate = new Date(receipt.receiptDate);
         const now = new Date();
 
