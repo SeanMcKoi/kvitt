@@ -1,7 +1,5 @@
 package com.backend.receiptservice.receipt;
 
-import com.backend.receiptservice.ocr.OcrService;
-import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.ocr.parser.Merchants;
 import com.backend.receiptservice.receipt.dto.ReceiptCreateDto;
 import com.backend.receiptservice.scan.ReceiptScan;
@@ -17,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -31,7 +30,6 @@ import java.util.stream.Collectors;
 public class ReceiptController {
 
     private final ReceiptService receiptService;
-    private final OcrService ocrService;
     private final ReceiptScanService receiptScanService;
 
     /**
@@ -60,6 +58,14 @@ public class ReceiptController {
     ) {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("The uploaded file is empty.");
+        }
+
+        // The frontend converts HEIC to JPEG before uploading, so only images get this far
+        if (file.getContentType() == null || !file.getContentType().startsWith("image/")) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "Only image files can be scanned."
+            );
         }
 
         try {
