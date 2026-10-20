@@ -15,9 +15,9 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.awt.image.Raster;
 import java.awt.image.WritableRaster;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -52,8 +52,10 @@ public class OcrService {
     }
 
     public OcrResponse extractText(MultipartFile file) throws IOException, TesseractException {
-        byte[] imageBytes = file.getBytes();
-        String contentType = file.getContentType();
+        return extractText(file.getBytes(), file.getContentType());
+    }
+
+    public OcrResponse extractText(byte[] imageBytes, String contentType) throws IOException, TesseractException {
 
         // 1. PRIMARY: Try Gemini AI Vision Parsing
         try {
