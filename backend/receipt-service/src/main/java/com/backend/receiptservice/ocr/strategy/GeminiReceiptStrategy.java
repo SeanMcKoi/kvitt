@@ -28,13 +28,15 @@ public class GeminiReceiptStrategy {
     private final String apiKey;
     private final String modelName;
     private final ObjectMapper objectMapper;
-    private final ItemCategorizer categorizer = new ItemCategorizer();
+    private final ItemCategorizer categorizer;
 
     public GeminiReceiptStrategy(
             @Value("${gemini.api.key}") String apiKey,
-            @Value("${gemini.model:models/gemini-3.8-flash}") String modelName) {
+            @Value("${gemini.model:models/gemini-3.8-flash}") String modelName,
+            ItemCategorizer categorizer) {
         this.apiKey = apiKey;
         this.modelName = modelName;
+        this.categorizer = categorizer;
         this.objectMapper = new ObjectMapper();
     }
 

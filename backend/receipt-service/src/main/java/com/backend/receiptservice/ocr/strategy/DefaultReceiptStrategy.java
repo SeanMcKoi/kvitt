@@ -20,7 +20,11 @@ public class DefaultReceiptStrategy implements ReceiptParsingStrategy {
     private final DateParser dateParser = new DateParser();
     private final LocationParser locationParser = new LocationParser();
     private final TotalParser totalParser = new TotalParser();
-    private final ItemParser itemParser = new ItemParser(new ItemCategorizer());
+    private final ItemParser itemParser;
+
+    public DefaultReceiptStrategy(ItemCategorizer categorizer) {
+        this.itemParser = new ItemParser(categorizer);
+    }
 
     @Override
     public boolean supports(String merchant) {

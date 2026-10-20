@@ -1,6 +1,7 @@
 package com.backend.receiptservice.receipt;
 
 import com.backend.receiptservice.events.EventSender;
+import com.backend.receiptservice.ocr.ItemCategorizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class ReceiptService {
 
     private final ReceiptRepository receiptRepository;
     private final EventSender eventSender;
+    private final ItemCategorizer itemCategorizer;
 
     @Transactional
     public Receipt createReceipt(Receipt receipt, Long userId) {
@@ -26,6 +28,8 @@ public class ReceiptService {
         receipt.setUserId(userId);
 
         attachItemsToReceipt(receipt);
+
+        fillMissingCategories(receipt);
 
         calculateAndVerifyTotal(receipt);
 
@@ -71,6 +75,8 @@ public class ReceiptService {
                 existingReceipt.getItems().add(item);
             }
         }
+
+        fillMissingCategories(existingReceipt);
 
         calculateAndVerifyTotal(existingReceipt);
 
@@ -134,6 +140,24 @@ public class ReceiptService {
                 receiptId,
                 userId
         );
+    }
+
+    /**
+     * Safety net for items that arrive without a category (for example a manually created
+     * receipt, or a client that does not send one). A category that is already present is
+     * never touched, so a user's correction is preserved on create and on update.
+     */
+    private void fillMissingCategories(Receipt receipt) {
+
+        if (receipt.getItems() == null) {
+            return;
+        }
+
+        for (ReceiptItem item : receipt.getItems()) {
+            if (item.getCategory() == null || item.getCategory().isBlank()) {
+                item.setCategory(itemCategorizer.categorize(item.getName()));
+            }
+        }
     }
 
     private void attachItemsToReceipt(Receipt receipt) {
