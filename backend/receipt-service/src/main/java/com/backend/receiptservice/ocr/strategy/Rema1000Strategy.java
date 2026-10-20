@@ -16,7 +16,11 @@ import java.util.regex.Pattern;
 @Component
 public class Rema1000Strategy implements ReceiptParsingStrategy {
 
-    private final ItemCategorizer categorizer = new ItemCategorizer();
+    private final ItemCategorizer categorizer;
+
+    public Rema1000Strategy(ItemCategorizer categorizer) {
+        this.categorizer = categorizer;
+    }
 
     private static final Pattern ITEM_PATTERN = Pattern.compile(
             "^(.*?)(?:\\s+(\\d{1,2}%))?\\s+(\\d{1,4}[.,\\s]\\s*\\d{2})$"
