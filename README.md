@@ -75,7 +75,7 @@ Supporting infrastructure, also started by Docker Compose:
 3. The gateway validates the signature and expiry on every request except `/api/auth/**` and `/actuator/**`, and answers `401` when the token is missing or invalid.
 4. Valid requests are forwarded with their path unchanged to `lb://<service-name>`, which Spring Cloud LoadBalancer resolves through Consul.
 5. The gateway makes the token the only source of the caller's identity ([`UserIdentityFilter`](backend/api-gateway/src/main/java/com/backend/apigateway/UserIdentityFilter.java)). It sets `X-User-Id` to the token's `userId` claim, replacing anything the client sent, and answers `403` when the `{userId}` in an analytics or budget path isn't the caller's own id.
-6. The services don't check the token again. They take the user from the `X-User-Id` header (receipt- and notification-service) or the `{userId}` path segment (analytics- and budget-service). A request sent straight to a service's own port therefore skips authentication, and there the header is whatever you send, which is what makes the per-service Swagger UIs easy to use in development.
+6. The services don't check the token again. They take the user from the `X-User-Id` header (receipt- and notification-service) or the `{userId}` path segment (analytics- and budget-service). A request sent straight to a service's own port therefore skips authentication, and there the header is whatever you send, which is what makes the per-service Swagger UIs easy to use in development. That is why `compose.yml` binds the services' ports (and the databases, Consul and Kafka) to `127.0.0.1`: only the gateway on 8080 is reachable from other machines.
 
 ### Receipt events
 
@@ -109,8 +109,8 @@ A scan goes `QUEUED` → `PROCESSING` → `READY_FOR_REVIEW` → `SUBMITTED`, or
 
 ### Reliable delivery
 
-- **Transactional outbox:** receipt-service writes every event and scan request to `outbox_events` in the same transaction as the change. `OutboxRelay` publishes them to Kafka in order, and keeps them until Kafka is reachable.
-- **Idempotent consumers:** delivery is at-least-once, so every consumer ignores events it has already applied.
+- **Transactional outbox:** receipt-service writes every event and scan request to `outbox_events` in the same transaction as the change. `OutboxRelay` publishes them to Kafka in order, and keeps them until Kafka is reachable. An event Kafka itself rejects (too large, for example) is retried a few times and then set aside with `failed_at`, so it can't hold back the events behind it.
+- **Idempotent consumers:** delivery is at-least-once, so every consumer ignores events it has already applied. Scan events carry the scan's version (`scanVersion`), which notification-service compares instead of timestamps, because the events for one scan come from different receipt-service instances.
 - **Dead-letter topics:** a message a consumer can't handle is retried with backoff, then moved to `<topic>.DLT`. See [Troubleshooting](#troubleshooting).
 
 ## Tech stack
@@ -388,10 +388,12 @@ Everything runs with development defaults, and all credentials in the repository
     | docker exec -i kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 \
     --topic receipt-scan-events --property parse.key=true --property key.separator='|'
   ```
-- **Events seem stuck in receipt-service:** check the outbox. Unpublished rows usually mean Kafka is unreachable; the relay logs `Could not publish outbox event`.
+- **Events seem stuck in receipt-service:** check the outbox. Unpublished rows usually mean Kafka is unreachable; the relay logs `Could not publish outbox event`. Rows with `failed_at` set are events Kafka rejected, which the relay gave up on (it logs `Giving up on outbox event`); `last_error` says why.
 
   ```bash
-  docker exec receipt-db psql -U postgres -d receipt_db -c "SELECT id, topic, event_type, created_at FROM outbox_events WHERE published_at IS NULL ORDER BY id"
+  docker exec receipt-db psql -U postgres -d receipt_db -c "SELECT id, topic, event_type, created_at, attempts, failed_at, last_error FROM outbox_events WHERE published_at IS NULL ORDER BY id"
   ```
+
+  To send a set-aside event again once the cause is fixed, clear `failed_at`: `UPDATE outbox_events SET failed_at = NULL, attempts = 0 WHERE id = <id>`.
 - **OCR misreads a receipt:** receipt-service logs the raw Tesseract output for every scanned image (`docker logs receipt-service`), which helps when tuning the parsers in `backend/receipt-service/src/main/java/com/backend/receiptservice/ocr/parser`.
 - **Check the gateway's routes:** `curl http://localhost:8080/actuator/gateway/routes`.
