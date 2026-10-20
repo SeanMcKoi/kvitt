@@ -27,6 +27,9 @@ RUN apk add --no-cache \
 # Alpine stores the traineddata files here
 ENV TESSDATA_PREFIX=/usr/share/tessdata
 
+# Tesseract's OpenMP threads crawl inside the JVM (about 10x slower than the CLI per page)
+ENV OMP_THREAD_LIMIT=1
+
 WORKDIR /app
 
 COPY --from=build \
