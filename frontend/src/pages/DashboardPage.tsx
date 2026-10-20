@@ -3,10 +3,10 @@ import { useNavigate } from "react-router-dom";
 
 import {
     getReceipts,
-    createReceipt,
     updateReceipt,
     deleteReceipt,
 } from "../services/receiptService";
+import { onReceiptCreated } from "../utils/receiptEvents";
 
 import type { User } from "../types/auth";
 import type { Receipt } from "../types/receipt";
@@ -32,9 +32,6 @@ export default function DashboardPage({
     const [receipts, setReceipts] = useState<Receipt[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const [ocrReceipt, setOcrReceipt] = useState<Receipt | null>(null);
-    const [isSavingOcrReceipt, setIsSavingOcrReceipt] = useState(false);
-
     const [editingReceipt, setEditingReceipt] =
         useState<Receipt | null>(null);
     const [isSavingEdit, setIsSavingEdit] = useState(false);
@@ -55,56 +52,23 @@ export default function DashboardPage({
         fetchReceipts();
     }, [user.id, token]);
 
+    // Receipts verified from a notification are saved outside this page
+    useEffect(
+        () =>
+            onReceiptCreated((receipt) => {
+                setReceipts((currentReceipts) => [
+                    ...currentReceipts,
+                    receipt,
+                ]);
+            }),
+        []
+    );
+
     const handleReceiptAdded = (receipt: Receipt) => {
         setReceipts((currentReceipts) => [
             ...currentReceipts,
             receipt,
         ]);
-    };
-
-    const handleReceiptProcessed = (receipt: Receipt) => {
-        setOcrReceipt(receipt);
-    };
-
-    const handleCancelOcrReceipt = () => {
-        setOcrReceipt(null);
-    };
-
-    const handleConfirmOcrReceipt = async (receipt: Receipt) => {
-        setIsSavingOcrReceipt(true);
-
-        try {
-            const savedReceipt = await createReceipt(
-                receipt.storeName,
-                receipt.totalAmount ?? 0,
-                receipt.items.map((item) => ({
-                    name: item.name,
-                    quantity: item.quantity,
-                    price: item.price,
-                })),
-                user.id,
-                token,
-                receipt.receiptDate,
-                receipt.location
-            );
-
-            setReceipts((currentReceipts) => [
-                ...currentReceipts,
-                savedReceipt,
-            ]);
-
-            setOcrReceipt(null);
-
-            alert("Receipt saved successfully!");
-        } catch (error) {
-            console.error("Error saving OCR receipt:", error);
-
-            alert(
-                "Could not save the receipt. Please try again."
-            );
-        } finally {
-            setIsSavingOcrReceipt(false);
-        }
     };
 
     const handleEditReceipt = (receipt: Receipt) => {
@@ -215,7 +179,6 @@ export default function DashboardPage({
                 <ReceiptUpload
                     userId={user.id}
                     token={token}
-                    onReceiptProcessed={handleReceiptProcessed}
                 />
 
                 <ManualReceiptForm
@@ -254,20 +217,6 @@ export default function DashboardPage({
                     />
                 )}
             </section>
-
-            {ocrReceipt && (
-                <EditReceiptModal
-                    key={`ocr-${ocrReceipt.id}-${ocrReceipt.storeName}-${ocrReceipt.receiptDate ?? ""}`}
-                    receipt={ocrReceipt}
-                    isSaving={isSavingOcrReceipt}
-                    title="Review Receipt"
-                    confirmLabel="Confirm & Save"
-                    userId={user.id}
-                    token={token}
-                    onCancel={handleCancelOcrReceipt}
-                    onConfirm={handleConfirmOcrReceipt}
-                />
-            )}
 
             {editingReceipt && (
                 <EditReceiptModal

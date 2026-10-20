@@ -1,23 +1,22 @@
 import { useRef, useState } from "react";
 import heic2any from "heic2any";
 
-import { uploadReceipt } from "../../services/receiptService";
-import type { Receipt } from "../../types/receipt";
+import { scanReceipt } from "../../services/receiptService";
+import { emitScanSubmitted } from "../../utils/receiptEvents";
 
 interface ReceiptUploadProps {
     userId: number;
     token: string;
-    onReceiptProcessed: (receipt: Receipt) => void;
 }
 
 export default function ReceiptUpload({
                                           userId,
                                           token,
-                                          onReceiptProcessed,
                                       }: ReceiptUploadProps) {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isUploading, setIsUploading] = useState(false);
     const [statusMessage, setStatusMessage] = useState<string>("");
+    const [uploadedMessage, setUploadedMessage] = useState<string>("");
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -26,6 +25,7 @@ export default function ReceiptUpload({
     ) => {
         const file = event.target.files?.[0] ?? null;
         setSelectedFile(file);
+        setUploadedMessage("");
     };
 
     const processImageFile = async (file: File): Promise<File> => {
@@ -81,17 +81,21 @@ export default function ReceiptUpload({
                 await processImageFile(selectedFile);
 
             setStatusMessage(
-                "Processing receipt with OCR..."
+                "Uploading receipt..."
             );
 
-            const ocrReceipt =
-                await uploadReceipt(
+            const { scanId } =
+                await scanReceipt(
                     fileToUpload,
                     userId,
                     token
                 );
 
-            onReceiptProcessed(ocrReceipt);
+            emitScanSubmitted(scanId);
+
+            setUploadedMessage(
+                `${selectedFile.name} is being scanned. Keep using the app — we'll notify you when it's ready to verify.`
+            );
 
             setSelectedFile(null);
 
@@ -145,14 +149,20 @@ export default function ReceiptUpload({
                     className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isUploading
-                        ? "Processing..."
-                        : "Upload & Process"}
+                        ? "Uploading..."
+                        : "Upload & Scan"}
                 </button>
             </form>
 
             {isUploading && statusMessage && (
                 <p className="mt-3 animate-pulse text-sm font-medium text-indigo-600">
                     {statusMessage}
+                </p>
+            )}
+
+            {!isUploading && uploadedMessage && (
+                <p className="mt-3 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-700">
+                    ✓ {uploadedMessage}
                 </p>
             )}
 

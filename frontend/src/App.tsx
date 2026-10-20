@@ -77,9 +77,10 @@ export default function App() {
                 <Route element={<ProtectedRoute />}>
                     <Route
                         element={
-                            user ? (
+                            user && token ? (
                                 <AppLayout
                                     user={user}
+                                    token={token}
                                     onLogout={
                                         handleLogout
                                     }

@@ -6,6 +6,7 @@ import {
     updateReceipt,
     deleteReceipt,
 } from "../services/receiptService";
+import { onReceiptCreated } from "../utils/receiptEvents";
 
 import type { User } from "../types/auth";
 import type { Receipt } from "../types/receipt";
@@ -62,6 +63,18 @@ export default function ReceiptsPage({
 
         fetchReceipts();
     }, [user.id, token]);
+
+    // Receipts verified from a notification are saved outside this page
+    useEffect(
+        () =>
+            onReceiptCreated((receipt) => {
+                setReceipts((currentReceipts) => [
+                    ...currentReceipts,
+                    receipt,
+                ]);
+            }),
+        []
+    );
 
     const handleDeleteReceipt = async (
         receiptId: number

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
     NavLink,
     useNavigate,
@@ -7,11 +7,13 @@ import {
 interface NavbarProps {
     userEmail: string;
     onLogout: () => void;
+    actions?: ReactNode;
 }
 
 export default function Navbar({
     userEmail,
     onLogout,
+    actions,
 }: NavbarProps) {
     const [isOpen, setIsOpen] = useState(false);
 
@@ -55,138 +57,144 @@ export default function Navbar({
                 </span>
             </button>
 
-            {/* Menu */}
+            <div className="flex items-center gap-2">
 
-            <div className="relative">
+                {actions}
 
-                <button
-                    type="button"
-                    onClick={() =>
-                        setIsOpen((open) => !open)
-                    }
-                    aria-label="Open navigation menu"
-                    aria-expanded={isOpen}
-                    className="flex w-auto items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
-                >
-                    <span className="text-lg leading-none">
-                        ☰
-                    </span>
+                {/* Menu */}
 
-                    <span className="hidden sm:inline">
-                        Menu
-                    </span>
-                </button>
+                <div className="relative">
 
-                {isOpen && (
-                    <>
-                        {/* Backdrop */}
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setIsOpen((open) => !open)
+                        }
+                        aria-label="Open navigation menu"
+                        aria-expanded={isOpen}
+                        className="flex w-auto items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                    >
+                        <span className="text-lg leading-none">
+                            ☰
+                        </span>
 
-                        <button
-                            type="button"
-                            aria-label="Close menu"
-                            onClick={() =>
-                                setIsOpen(false)
-                            }
-                            className="fixed inset-0 z-10 h-full w-full cursor-default bg-transparent"
-                        />
+                        <span className="hidden sm:inline">
+                            Menu
+                        </span>
+                    </button>
 
-                        {/* Dropdown */}
+                    {isOpen && (
+                        <>
+                            {/* Backdrop */}
 
-                        <div className="absolute right-0 z-20 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                            <button
+                                type="button"
+                                aria-label="Close menu"
+                                onClick={() =>
+                                    setIsOpen(false)
+                                }
+                                className="fixed inset-0 z-10 h-full w-full cursor-default bg-transparent"
+                            />
 
-                            {/* User */}
+                            {/* Dropdown */}
 
-                            <div className="border-b border-slate-100 px-4 py-3">
-                                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                                    Signed in as
-                                </p>
+                            <div className="absolute right-0 z-20 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
 
-                                <p className="mt-1 truncate text-sm font-medium text-slate-800">
-                                    {userEmail}
-                                </p>
+                                {/* User */}
+
+                                <div className="border-b border-slate-100 px-4 py-3">
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Signed in as
+                                    </p>
+
+                                    <p className="mt-1 truncate text-sm font-medium text-slate-800">
+                                        {userEmail}
+                                    </p>
+                                </div>
+
+                                {/* Navigation */}
+
+                                <div className="space-y-1 p-2">
+
+                                    <NavLink
+                                        to="/dashboard"
+                                        className={linkClass}
+                                        onClick={() =>
+                                            setIsOpen(false)
+                                        }
+                                    >
+                                        <span>
+                                            🏠
+                                        </span>
+
+                                        Dashboard
+                                    </NavLink>
+
+                                    <NavLink
+                                        to="/receipts"
+                                        className={linkClass}
+                                        onClick={() =>
+                                            setIsOpen(false)
+                                        }
+                                    >
+                                        <span>
+                                            🧾
+                                        </span>
+
+                                        Receipts
+                                    </NavLink>
+
+                                    <NavLink
+                                        to="/budget"
+                                        className={linkClass}
+                                        onClick={() =>
+                                            setIsOpen(false)
+                                        }
+                                    >
+                                        <span>
+                                            💰
+                                        </span>
+
+                                        Budget
+                                    </NavLink>
+
+                                    <NavLink
+                                        to="/analytics"
+                                        className={linkClass}
+                                        onClick={() =>
+                                            setIsOpen(false)
+                                        }
+                                    >
+                                        <span>
+                                            📊
+                                        </span>
+
+                                        Analytics
+                                    </NavLink>
+
+                                </div>
+
+                                {/* Logout */}
+
+                                <div className="border-t border-slate-100 p-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleLogout}
+                                        className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition hover:bg-red-50"
+                                    >
+                                        <span className="mr-3">
+                                            ↪
+                                        </span>
+
+                                        Logout
+                                    </button>
+                                </div>
+
                             </div>
+                        </>
+                    )}
 
-                            {/* Navigation */}
-
-                            <div className="space-y-1 p-2">
-
-                                <NavLink
-                                    to="/dashboard"
-                                    className={linkClass}
-                                    onClick={() =>
-                                        setIsOpen(false)
-                                    }
-                                >
-                                    <span>
-                                        🏠
-                                    </span>
-
-                                    Dashboard
-                                </NavLink>
-
-                                <NavLink
-                                    to="/receipts"
-                                    className={linkClass}
-                                    onClick={() =>
-                                        setIsOpen(false)
-                                    }
-                                >
-                                    <span>
-                                        🧾
-                                    </span>
-
-                                    Receipts
-                                </NavLink>
-
-                                <NavLink
-                                    to="/budget"
-                                    className={linkClass}
-                                    onClick={() =>
-                                        setIsOpen(false)
-                                    }
-                                >
-                                    <span>
-                                        💰
-                                    </span>
-
-                                    Budget
-                                </NavLink>
-
-                                <NavLink
-                                    to="/analytics"
-                                    className={linkClass}
-                                    onClick={() =>
-                                        setIsOpen(false)
-                                    }
-                                >
-                                    <span>
-                                        📊
-                                    </span>
-
-                                    Analytics
-                                </NavLink>
-
-                            </div>
-
-                            {/* Logout */}
-
-                            <div className="border-t border-slate-100 p-2">
-                                <button
-                                    type="button"
-                                    onClick={handleLogout}
-                                    className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition hover:bg-red-50"
-                                >
-                                    <span className="mr-3">
-                                        ↪
-                                    </span>
-
-                                    Logout
-                                </button>
-                            </div>
-
-                        </div>
-                    </>
-                )}
+                </div>
 
             </div>
 
