@@ -59,6 +59,8 @@ services:
         condition: service_started
       budget-service:
         condition: service_started
+      notification-service:
+        condition: service_started
     ports:
       - "8080:8080"
     environment:
@@ -213,9 +215,46 @@ services:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
 
+  notification-db:
+    image: postgres:17
+    container_name: notification-db
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5437:5432"
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: notification-service/Dockerfile
+    container_name: notification-service
+    depends_on:
+      consul:
+        condition: service_healthy
+      notification-db:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8085:8085"
+    environment:
+      CONSUL_HOST: kvitt-consul
+      SPRING_PROFILES_ACTIVE: kafka
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DB_HOST: notification-db
+      DB_PORT: 5432
+      DB_NAME: notification_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+
 volumes:
   auth-db-data:
   receipt-db-data:
   analytics-db-data:
   budget-db-data:
+  notification-db-data:
   kafka-data:
