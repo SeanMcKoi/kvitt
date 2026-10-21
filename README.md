@@ -299,7 +299,6 @@ All endpoints are reached through the gateway on `http://localhost:8080`. Everyt
 | `POST` | `/api/receipts/scans/{scanId}/submit` | Save the verified draft (same body as `POST /api/receipts`). `201` with the new receipt, or `200` with the same receipt if it was already submitted; `409` if the scan isn't ready |
 | `POST` | `/api/receipts/scans/{scanId}/retry` | Queue a failed scan again with its stored image. `409` unless the scan failed |
 | `DELETE` | `/api/receipts/scans/{scanId}` | Discard a scan and its image. `409` if it was already submitted |
-| `POST` | `/api/receipts/ocr` | Scan an image and wait for the result. Returns a parsed draft. Nothing is saved until you `POST` it to `/api/receipts` |
 | `GET` | `/api/receipts/merchants` | Store names known to the OCR parser, also used for the store dropdown |
 
 **Analytics**
