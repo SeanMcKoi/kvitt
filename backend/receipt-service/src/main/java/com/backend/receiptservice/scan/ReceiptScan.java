@@ -91,10 +91,12 @@ public class ReceiptScan {
         this.status = ScanStatus.QUEUED;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = this.createdAt;
+        this.version = 0L;
     }
 
     public void changeStatus(ScanStatus status) {
         this.status = status;
         this.updatedAt = LocalDateTime.now();
+        this.version++;
     }
 }
