@@ -28,8 +28,6 @@ const FIXED_EXPENSE_CATEGORIES = [
     "Other",
 ];
 
-// Convert legacy Norwegian category values from existing database records
-// to English labels. New expenses are saved with English category values.
 const LEGACY_CATEGORY_LABELS: Record<string, string> = {
     Leie: "Rent",
     Mobil: "Mobile",
