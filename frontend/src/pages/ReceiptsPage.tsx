@@ -22,8 +22,12 @@ export default function ReceiptsPage({
                                          user,
                                          token,
                                      }: ReceiptsPageProps) {
+    const [dateFilter, setDateFilter] = useState("all");
+
     const [receipts, setReceipts] =
         useState<Receipt[]>([]);
+
+    const [searchQuery, setSearchQuery] = useState("");
 
     const [isLoading, setIsLoading] =
         useState(true);
@@ -200,7 +204,61 @@ export default function ReceiptsPage({
         } finally {
             setIsSaving(false);
         }
+
     };
+
+    const filteredReceipts = receipts.filter((receipt) => {
+        const query = searchQuery.trim().toLowerCase();
+
+        const matchesSearch =
+            !query ||
+            receipt.storeName.toLowerCase().includes(query) ||
+            receipt.items.some((item) =>
+                item.name.toLowerCase().includes(query)
+            );
+
+        if (!matchesSearch) {
+            return false;
+        }
+
+        if (dateFilter === "all") {
+            return true;
+        }
+
+        if (!receipt.receiptDate) {
+            return false;
+        }
+
+        const receiptDate = new Date(receipt.receiptDate);
+        const now = new Date();
+
+        if (Number.isNaN(receiptDate.getTime())) {
+            return false;
+        }
+
+        if (dateFilter === "week") {
+            const startOfWeek = new Date(now);
+            const day = (now.getDay() + 6) % 7;
+            startOfWeek.setDate(now.getDate() - day);
+            startOfWeek.setHours(0, 0, 0, 0);
+
+            return receiptDate >= startOfWeek && receiptDate <= now;
+        }
+
+        if (dateFilter === "month") {
+            return (
+                receiptDate.getMonth() === now.getMonth() &&
+                receiptDate.getFullYear() === now.getFullYear()
+            );
+        }
+
+        if (dateFilter === "year") {
+            return receiptDate.getFullYear() === now.getFullYear();
+        }
+
+        return true;
+    });
+
 
     return (
         <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
@@ -208,6 +266,40 @@ export default function ReceiptsPage({
                 <h1 className="mb-6 text-3xl font-bold tracking-tight text-gray-900">
                     Your Receipts
                 </h1>
+
+                <div className="mb-6">
+                    <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(event) => setSearchQuery(event.target.value)}
+                        placeholder="Search by store or item, e.g. KIWI or egg..."
+                        className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                    />
+                </div>
+
+
+                <div className="mb-6">
+                    <label
+                        htmlFor="dateFilter"
+                        className="mb-2 block text-sm font-medium text-gray-700"
+                    >
+                        Filter by date
+                    </label>
+
+                    <select
+                        id="dateFilter"
+                        value={dateFilter}
+                        onChange={(event) => setDateFilter(event.target.value)}
+                        className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                    >
+                        <option value="all">All receipts</option>
+                        <option value="week">This week</option>
+                        <option value="month">This month</option>
+                        <option value="year">This year</option>
+                    </select>
+                </div>
+
+
 
                 {isLoading ? (
                     <div className="rounded-xl bg-white p-8 text-center shadow-sm">
@@ -217,7 +309,7 @@ export default function ReceiptsPage({
                     </div>
                 ) : (
                     <ReceiptList
-                        receipts={receipts}
+                        receipts={filteredReceipts}
                         onDelete={handleDeleteReceipt}
                         onEdit={handleEditReceipt}
                     />

@@ -18,43 +18,54 @@ interface BudgetPageProps {
     token: string;
 }
 
+
 const FIXED_EXPENSE_CATEGORIES = [
-    "Leie",
-    "Mobil",
-    "Internett",
-    "Forsikring",
-    "Strømming",
-    "Annet",
+    "Rent",
+    "Electricity",
+    "Mobile",
+    "Internet",
+    "Insurance",
+    "Streaming",
+    "Other",
 ];
 
+
+function getCategoryLabel(category: string) {
+    return FIXED_EXPENSE_CATEGORIES[category] ?? category;
+}
+
 const CATEGORY_COLORS: Record<string, string> = {
-    Leie: "bg-indigo-500",
-    Mobil: "bg-blue-500",
-    Internett: "bg-cyan-500",
-    Forsikring: "bg-amber-500",
-    Strømming: "bg-purple-500",
-    Annet: "bg-gray-400",
+    Rent: "bg-indigo-500",
+    Mobile: "bg-blue-500",
+    Internet: "bg-cyan-500",
+    Insurance: "bg-amber-500",
+    Streaming: "bg-purple-500",
+    Other: "bg-gray-400",
 };
 
+function getCategoryColor(category: string) {
+    return CATEGORY_COLORS[getCategoryLabel(category)] ?? "bg-gray-400";
+}
+
 const MONTH_NAMES = [
-    "Januar",
-    "Februar",
-    "Mars",
+    "January",
+    "February",
+    "March",
     "April",
-    "Mai",
-    "Juni",
-    "Juli",
+    "May",
+    "June",
+    "July",
     "August",
     "September",
-    "Oktober",
+    "October",
     "November",
-    "Desember",
+    "December",
 ];
 
 export default function BudgetPage({
-    user,
-    token,
-}: BudgetPageProps) {
+                                       user,
+                                       token,
+                                   }: BudgetPageProps) {
     const [amount, setAmount] = useState("");
     const [savedAmount, setSavedAmount] =
         useState<number | null>(null);
@@ -314,7 +325,7 @@ export default function BudgetPage({
         value: number
     ) {
         return value.toLocaleString(
-            "no-NO",
+            "en-GB",
             {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -340,8 +351,10 @@ export default function BudgetPage({
         category: string
     ) {
         return fixedExpenses
-            .filter(expense =>
-                expense.category === category
+            .filter(
+                (expense) =>
+                    getCategoryLabel(expense.category) ===
+                    getCategoryLabel(category)
             )
             .reduce(
                 (total, expense) =>
@@ -538,10 +551,10 @@ export default function BudgetPage({
 
                             <p
                                 className={`mt-1 text-lg font-bold ${
-    selectedHistory.remaining < 0
-        ? "text-red-600"
-        : "text-gray-900"
-}`}
+                                    selectedHistory.remaining < 0
+                                        ? "text-red-600"
+                                        : "text-gray-900"
+                                }`}
                             >
                                 {formatAmount(
                                     selectedHistory.remaining
@@ -632,7 +645,7 @@ export default function BudgetPage({
                             <p className="mt-2 text-2xl font-bold text-gray-900">
                                 {spent !== null
                                     ? `${formatAmount(spent)} kr`
-                                    : "0,00 kr"}
+                                    : "0.00 kr"}
                             </p>
                         </div>
 
@@ -643,15 +656,15 @@ export default function BudgetPage({
 
                             <p
                                 className={`mt-2 text-2xl font-bold ${
-    remaining !== null &&
-    remaining < 0
-        ? "text-red-600"
-        : "text-gray-900"
-}`}
+                                    remaining !== null &&
+                                    remaining < 0
+                                        ? "text-red-600"
+                                        : "text-gray-900"
+                                }`}
                             >
                                 {remaining !== null
                                     ? `${formatAmount(remaining)} kr`
-                                    : "0,00 kr"}
+                                    : "0.00 kr"}
                             </p>
                         </div>
 
@@ -662,15 +675,15 @@ export default function BudgetPage({
 
                             <p
                                 className={`mt-2 text-2xl font-bold ${
-    percentageUsed !== null &&
-    percentageUsed > 100
-        ? "text-red-600"
-        : "text-gray-900"
-}`}
+                                    percentageUsed !== null &&
+                                    percentageUsed > 100
+                                        ? "text-red-600"
+                                        : "text-gray-900"
+                                }`}
                             >
                                 {percentageUsed !== null
                                     ? `${percentageUsed.toFixed(1)} %`
-                                    : "0,0 %"}
+                                    : "0.0%"}
                             </p>
                         </div>
 
@@ -699,8 +712,8 @@ export default function BudgetPage({
                                     return (
                                         <div
                                             key={expense.id}
-                                            title={`${expense.category}: ${formatAmount(expense.amount)} kr`}
-                                            className={`${CATEGORY_COLORS[expense.category] ?? "bg-gray-400"} h-full`}
+                                            title={`${getCategoryLabel(expense.category)}: ${formatAmount(expense.amount)} kr`}
+                                            className={`${getCategoryColor(expense.category)} h-full`}
                                             style={{
                                                 width: `${Math.min(width, 100)}%`,
                                             }}
@@ -714,10 +727,10 @@ export default function BudgetPage({
                                         width: `${spentPercentage}%`,
                                     }}
                                     title={`Spent: ${
-    spent !== null
-        ? formatAmount(spent)
-        : "0,00"
-} kr`}
+                                        spent !== null
+                                            ? formatAmount(spent)
+                                            : "0,00"
+                                    } kr`}
                                 />
 
                             </div>
@@ -742,13 +755,12 @@ export default function BudgetPage({
                                         >
                                             <span
                                                 className={`h-3 w-3 rounded-full ${
-    CATEGORY_COLORS[category] ??
-    "bg-gray-400"
-}`}
+                                                    getCategoryColor(category)
+                                                }`}
                                             />
 
                                             <span>
-                                                {category}:{" "}
+                                                {getCategoryLabel(category)}:{" "}
                                                 {formatAmount(
                                                     categoryAmount
                                                 )}{" "}
@@ -851,7 +863,7 @@ export default function BudgetPage({
                                                     key={category}
                                                     value={category}
                                                 >
-                                                    {category}
+                                                    {getCategoryLabel(category)}
                                                 </option>
                                             )
                                         )}
@@ -899,16 +911,12 @@ export default function BudgetPage({
                                                 <div className="flex items-center gap-3">
 
                                                     <span
-                                                        className={`h-3 w-3 rounded-full ${
-    CATEGORY_COLORS[
-        expense.category
-        ] ?? "bg-gray-400"
-}`}
+                                                        className={`h-3 w-3 rounded-full ${getCategoryColor(expense.category)}`}
                                                     />
 
                                                     <div>
                                                         <p className="font-medium text-gray-900">
-                                                            {expense.category}
+                                                            {getCategoryLabel(expense.category)}
                                                         </p>
 
                                                         <p className="text-sm text-gray-500">
@@ -955,4 +963,3 @@ export default function BudgetPage({
         </main>
     );
 }
-

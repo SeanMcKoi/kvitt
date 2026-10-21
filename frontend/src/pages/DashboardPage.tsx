@@ -15,6 +15,7 @@ import ReceiptUpload from "../components/receipts/ReceiptUpload";
 import ManualReceiptForm from "../components/receipts/ManualReceiptForm";
 import ReceiptList from "../components/receipts/ReceiptList";
 import EditReceiptModal from "../components/receipts/EditReceiptModal";
+import EntertainmentForm from "../components/receipts/EntertainmentForm";
 
 interface DashboardPageProps {
     user: User;
@@ -185,6 +186,19 @@ export default function DashboardPage({
         navigate("/login");
     };
 
+    const latestReceipts = [...receipts]
+        .sort((a, b) => {
+            const dateA = a.receiptDate
+                ? new Date(a.receiptDate).getTime()
+                : 0;
+            const dateB = b.receiptDate
+                ? new Date(b.receiptDate).getTime()
+                : 0;
+
+            return dateB - dateA;
+        })
+        .slice(0, 5);
+
     return (
         <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
             <header className="mb-8 flex items-center justify-between">
@@ -224,6 +238,11 @@ export default function DashboardPage({
                     onReceiptAdded={handleReceiptAdded}
                 />
             </section>
+            <EntertainmentForm
+                userId={user.id}
+                token={token}
+                onReceiptAdded={handleReceiptAdded}
+            />
 
             <section>
                 <div className="mb-4 flex items-center justify-between">
@@ -248,7 +267,7 @@ export default function DashboardPage({
                     </div>
                 ) : (
                     <ReceiptList
-                        receipts={receipts}
+                        receipts={latestReceipts}
                         onDelete={handleDeleteReceipt}
                         onEdit={handleEditReceipt}
                     />
