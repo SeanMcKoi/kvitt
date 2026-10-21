@@ -73,12 +73,25 @@ export default function CategoryBreakdown({
                                 </Pie>
 
                                 <Tooltip
-                                    formatter={(value, name) => [
-                                        `${formatAmount(Number(value))} kr (${shareOf(Number(value)).toFixed(1)} %)`,
-                                        formatCategory(String(name)),
-                                    ]}
-                                    contentStyle={{ borderRadius: 12, borderColor: "#e5e7eb", backgroundColor: "#ffffff", fontSize: 13 }}
                                     wrapperStyle={{ zIndex: 10 }}
+                                    content={({ active, payload }) => {
+                                        const category = payload?.[0]?.payload as CategorySpent | undefined;
+
+                                        return active && category ? (
+                                            <div
+                                                className="rounded-xl border-2 bg-white px-3 py-2 text-sm text-gray-900 shadow-lg"
+                                                style={{ borderColor: colorOf(category.category) }}
+                                            >
+                                                <p className="font-semibold">
+                                                    {formatCategory(category.category)}
+                                                </p>
+
+                                                <p className="text-gray-600 tabular-nums">
+                                                    {formatAmount(category.totalSpent)} kr ({shareOf(category.totalSpent).toFixed(1)} %)
+                                                </p>
+                                            </div>
+                                        ) : null;
+                                    }}
                                 />
                             </PieChart>
                         </ResponsiveContainer>
