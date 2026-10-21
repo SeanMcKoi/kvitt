@@ -1,15 +1,10 @@
-# Published: the gateway (8080), the Consul UI (8500) and each service's Swagger UI (8081-8085).
-# The services check the token on every API call, so their ports don't bypass authentication.
-# The databases and Kafka are only reachable inside the Docker network; to reach them from your
-# machine, add compose.dev.yml:
-#   docker compose -f compose.yml -f compose.dev.yml up
 services:
 
   consul:
     image: hashicorp/consul:1.18
     container_name: kvitt-consul
     ports:
-      - "8500:8500"               # Consul UI: http://localhost:8500
+      - "8500:8500"
     command: "agent -server -ui -node=server-1 -bootstrap-expect=1 -client=0.0.0.0"
     healthcheck:
       test: [ "CMD", "consul", "members" ]
@@ -48,8 +43,6 @@ services:
       context: ..
       dockerfile: api-gateway/Dockerfile
     container_name: api-gateway
-    # Waits until every service has registered with Consul, so the first requests don't get
-    # "No servers available"
     depends_on:
       consul:
         condition: service_healthy
@@ -84,23 +77,16 @@ services:
       timeout: 5s
       retries: 10
 
-  # Creates auth-service's token signing key on the first start and keeps it in the jwt-keys
-  # volume, so tokens stay valid across restarts. Delete the volume to rotate the key (everyone
-  # has to log in again).
   jwt-keygen:
     image: eclipse-temurin:21-jre-alpine
     volumes:
       - jwt-keys:/keys
     entrypoint: [ "sh", "-c", "[ -f /keys/jwt.private-key ] || (umask 077 && openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /keys/jwt.private-key)" ]
 
-  # No container_name on the services, so they can be scaled and the gateway load-balances
-  # across the instances through Consul. A host port can only belong to one container, so remove
-  # a service's ports entry before scaling it (docker compose up --scale receipt-service=3).
   auth-service:
     build:
       context: ..
       dockerfile: auth-service/Dockerfile
-    # Only auth-service mounts the signing key, as /run/secrets/jwt.private-key
     volumes:
       - jwt-keys:/run/secrets:ro
     depends_on:
@@ -118,9 +104,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
-      JWT_EXPIRATION: 3600000     # 1 hour; tokens can't be revoked, so keep them short-lived
+      JWT_EXPIRATION: 3600000
     ports:
-      - "8081:8081"               # Swagger UI: http://localhost:8081/swagger-ui.html
+      - "8081:8081"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health > /dev/null || exit 1" ]
       interval: &service-health-interval 10s
@@ -143,8 +129,7 @@ services:
     build:
       context: ..
       dockerfile: receipt-service/Dockerfile
-    # GEMINI_API_KEY comes from here; don't also set it under environment, which would
-    # override it with a blank value when it isn't exported in the shell
+    # Don't also set GEMINI_API_KEY under environment: a blank value there overrides this file
     env_file:
       - ../.env
     depends_on:
@@ -166,7 +151,7 @@ services:
       SPRING_FLYWAY_ENABLED: true
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
     ports:
-      - "8082:8082"               # Swagger UI: http://localhost:8082/swagger-ui.html
+      - "8082:8082"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
@@ -208,7 +193,7 @@ services:
       SPRING_FLYWAY_ENABLED: true
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
     ports:
-      - "8083:8083"               # Swagger UI: http://localhost:8083/swagger-ui.html
+      - "8083:8083"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
@@ -249,7 +234,7 @@ services:
       DB_PASSWORD: postgres
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
     ports:
-      - "8084:8084"               # Swagger UI: http://localhost:8084/swagger-ui.html
+      - "8084:8084"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
@@ -290,7 +275,7 @@ services:
       DB_PASSWORD: postgres
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
     ports:
-      - "8085:8085"               # Swagger UI: http://localhost:8085/swagger-ui.html
+      - "8085:8085"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8085/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval

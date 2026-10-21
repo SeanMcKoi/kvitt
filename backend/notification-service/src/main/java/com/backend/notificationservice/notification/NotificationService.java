@@ -109,14 +109,13 @@ public class NotificationService {
         changed(userId);
     }
 
-    // Hides the notification. The row is kept so redelivered events don't bring it back.
+    // The row is kept so redelivered events don't bring the notification back
     @Transactional
     public void dismiss(Long id, Long userId) {
         getOwnedNotification(id, userId).setResolved(true);
         changed(userId);
     }
 
-    // Lets the user's open streams (in every tab) know, once the change is committed.
     private void changed(Long userId) {
         eventPublisher.publishEvent(new NotificationsChanged(userId));
     }
@@ -137,7 +136,6 @@ public class NotificationService {
                 && event.getScanVersion() <= notification.getLastScanVersion();
     }
 
-    // Creates the scan's notification, or shows the existing one again as new and unread.
     private static Notification raise(Notification notification, ReceiptScanEvent event) {
         if (notification == null) {
             notification = new Notification();

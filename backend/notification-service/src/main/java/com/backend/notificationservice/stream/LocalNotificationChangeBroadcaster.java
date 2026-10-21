@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-// Without Kafka there is a single instance, so changes are pushed to its streams directly.
 @Component
 @Profile("!kafka")
 public class LocalNotificationChangeBroadcaster {

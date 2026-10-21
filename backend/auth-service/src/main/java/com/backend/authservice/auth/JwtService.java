@@ -17,10 +17,6 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 
-/**
- * Signs tokens with an RSA private key (RS256). Other services verify them with the public key
- * from /.well-known/jwks.json, so only this service can issue tokens.
- */
 @Service
 public class JwtService {
 
@@ -59,7 +55,6 @@ public class JwtService {
                 .compact();
     }
 
-    /** The public key as a JSON Web Key (RFC 7517). */
     public Map<String, Object> publicJwk() {
         return Map.of(
                 "kty", "RSA",
@@ -71,7 +66,6 @@ public class JwtService {
         );
     }
 
-    /** Accepts a PKCS#8 key ("BEGIN PRIVATE KEY"), as PEM or as its base64 on one line. */
     private static RSAPrivateCrtKey parsePrivateKey(String pem) throws GeneralSecurityException {
         if (pem.contains("BEGIN RSA PRIVATE KEY")) {
             throw new IllegalArgumentException(

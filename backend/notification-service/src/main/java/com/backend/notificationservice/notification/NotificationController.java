@@ -24,10 +24,6 @@ public class NotificationController {
         this.notificationStreams = notificationStreams;
     }
 
-    /**
-     * Server-Sent Events: sends "changed" whenever the user's notifications change, so the
-     * browser can reload them at once instead of waiting for its next poll.
-     */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(
             @CurrentUserId Long userId
@@ -63,7 +59,6 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
-    // Dismisses (hides) a notification. Discarding a scan resolves its notification automatically.
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> dismissNotification(
             @PathVariable Long id,

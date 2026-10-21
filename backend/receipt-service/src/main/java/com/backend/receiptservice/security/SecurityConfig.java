@@ -16,10 +16,6 @@ import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.Objects;
 
-/**
- * Verifies the bearer token on every request itself, instead of trusting the gateway, so a
- * request that reaches this service some other way still needs a valid token.
- */
 @Configuration
 public class SecurityConfig {
 
@@ -46,7 +42,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** Checks tokens against auth-service's public key; only auth-service can sign them. */
     @Bean
     public JwtDecoder jwtDecoder(
             @Value("${jwt.jwk-set-uri}") String jwkSetUri,

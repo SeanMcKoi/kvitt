@@ -38,7 +38,6 @@ export default function App() {
     logout();
   };
 
-  // Logs out when the token expires, instead of leaving every request failing with 401
   useEffect(() => {
     const expiry = token ? getTokenExpiry(token) : null;
 

@@ -12,11 +12,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * The open Server-Sent Events streams on this instance, by user. The stream only says
- * "something changed"; the browser then reloads the list with GET /api/notifications, which
- * stays the source of truth (and the fallback when the stream is down).
- */
 @Slf4j
 @Component
 public class NotificationStreams {
@@ -31,7 +26,6 @@ public class NotificationStreams {
     }
 
     public SseEmitter open(Long userId) {
-        // The browser reconnects when the stream times out, so old connections don't pile up
         SseEmitter emitter = new SseEmitter(timeoutMillis);
 
         Set<SseEmitter> emitters =
@@ -43,7 +37,6 @@ public class NotificationStreams {
         emitter.onTimeout(remove);
         emitter.onError(error -> remove.run());
 
-        // Tells the browser the stream is live, so it reloads anything it missed while connecting
         send(userId, emitter, SseEmitter.event().name("ready").data("ready"));
 
         return emitter;
@@ -61,8 +54,7 @@ public class NotificationStreams {
         }
     }
 
-    // Proxies and the gateway close connections that stay silent,
-    // and a write is the only way to notice a client that went away.
+    // Idle connections get closed by proxies, and only a write notices a client that went away
     @Scheduled(fixedRateString = "${kvitt.notifications.heartbeat-interval:20s}")
     public void heartbeat() {
         emittersByUser.forEach((userId, emitters) -> {
@@ -80,7 +72,6 @@ public class NotificationStreams {
         try {
             emitter.send(event);
         } catch (IOException | IllegalStateException e) {
-            // The client disconnected
             remove(userId, emitter);
             emitter.completeWithError(e);
         }

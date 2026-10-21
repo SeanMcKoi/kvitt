@@ -25,15 +25,6 @@ import org.springframework.util.backoff.ExponentialBackOff;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * What happens when a Kafka listener can't handle a message.
- *     - A listener that throws is retried with exponential backoff (1s, 2s, 4s, ... up to 10s
- *     apart, for about a minute), so a short outage such as a database restart heals itself.
- *     - After that, or straight away for a message that can't be deserialized, the message is
- *     moved to the topic's dead-letter topic (topic + ".DLT") with the exception in its headers,
- *     and the partition moves on. Nothing is dropped silently: dead letters can be inspected and
- *     replayed (see the README).
- */
 @Configuration
 @Profile("kafka")
 public class KafkaErrorHandlingConfig {
@@ -64,11 +55,7 @@ public class KafkaErrorHandlingConfig {
         );
     }
 
-    /**
-     * A failed message is re-sent as it was received: the raw bytes if it couldn't be
-     * deserialized, otherwise the deserialized object, written back as plain JSON. Not a bean,
-     * so Spring Boot still creates its own default KafkaTemplate.
-     */
+    // Not a bean, so Spring Boot still creates its own default KafkaTemplate
     private static KafkaTemplate<String, Object> deadLetterTemplate(KafkaProperties kafkaProperties) {
         JacksonJsonSerializer<Object> json = new JacksonJsonSerializer<>();
         json.setAddTypeInfo(false);

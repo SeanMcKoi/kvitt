@@ -3,10 +3,6 @@ package com.backend.notificationservice.notification;
 import java.time.Instant;
 import java.time.ZoneId;
 
-/**
- * A notification as the frontend sees it. For receipt notifications, scanId identifies the scan
- * in receipt-service, where the frontend loads the draft from (GET /api/receipts/scans/{scanId}).
- */
 public record NotificationResponse(
         Long id,
         NotificationType type,

@@ -20,10 +20,6 @@ import java.util.Objects;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
-    /**
-     * Checks tokens against auth-service's public key, so invalid ones are turned away here.
-     * Each service checks them again itself.
-     */
     @Bean
     public ReactiveJwtDecoder jwtDecoder(
             @Value("${jwt.jwk-set-uri}") String jwkSetUri,

@@ -10,13 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * Gets "notifications changed" to the instance holding the user's stream. A user's stream can
- * be open on any notification-service instance, but each Kafka event is consumed by only one
- * instance in the notification-service group. So after a change commits, it is broadcast on
- * notification-changes, which every instance reads in its own consumer group.
- * Best effort: if a push is lost, the browser's slow fallback poll still picks the change up.
- */
 @Slf4j
 @Component
 @Profile("kafka")
@@ -47,10 +40,7 @@ public class KafkaNotificationChangeBroadcaster {
                 });
     }
 
-    /**
-     * A random group per instance, so every instance receives every change. It only needs
-     * changes from now on (latest): a client connecting later reloads the list anyway.
-     */
+    // A group per instance, so every instance receives every change
     @KafkaListener(
             topics = NotificationChangeTopics.NOTIFICATION_CHANGES,
             groupId = "notification-push-${random.uuid}",
