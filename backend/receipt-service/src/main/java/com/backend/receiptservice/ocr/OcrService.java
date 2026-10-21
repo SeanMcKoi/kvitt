@@ -17,6 +17,7 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.Raster;
 import java.awt.image.WritableRaster;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -51,26 +52,28 @@ public class OcrService {
     }
 
     public OcrResponse extractText(MultipartFile file) throws IOException, TesseractException {
-        byte[] imageBytes = file.getBytes();
-        String contentType = file.getContentType();
+        return extractText(file.getBytes(), file.getContentType());
+    }
+
+    public OcrResponse extractText(byte[] imageBytes, String contentType) throws IOException, TesseractException {
 
         // 1. PRIMARY: Try Gemini AI Vision Parsing
-//        try {
-//            log.info("========== START AI VISION PARSING ==========");
-//            OcrResponse aiResponse = geminiStrategy.parseImage(imageBytes, contentType);
-//
-//            if (aiResponse != null && aiResponse.items() != null && !aiResponse.items().isEmpty()) {
-//                log.info("Gemini Vision successfully parsed receipt with {} items", aiResponse.items().size());
-//                return aiResponse;
-//            }
-//            log.warn("Gemini Vision returned no items. Falling back to local Tesseract OCR...");
-//        } catch (Exception e) {
-//            log.warn("Gemini Vision parsing failed: {}. Falling back to local Tesseract OCR...", e.getMessage());
-//        }
+        try {
+            log.info("========== START AI VISION PARSING ==========");
+            OcrResponse aiResponse = geminiStrategy.parseImage(imageBytes, contentType);
+
+            if (aiResponse != null && aiResponse.items() != null && !aiResponse.items().isEmpty()) {
+                log.info("Gemini Vision successfully parsed receipt with {} items", aiResponse.items().size());
+                return aiResponse;
+            }
+            log.warn("Gemini Vision returned no items. Falling back to local Tesseract OCR...");
+        } catch (Exception e) {
+            log.warn("Gemini Vision parsing failed: {}. Falling back to local Tesseract OCR...", e.getMessage());
+        }
 
         // 2. FALLBACK: Tesseract OCR + Local Regex Parser
         log.info("========== START TESSERACT FALLBACK PARSING ==========");
-        BufferedImage original = ImageIO.read(file.getInputStream());
+        BufferedImage original = ImageIO.read(new ByteArrayInputStream(imageBytes));
         if (original == null) {
             throw new IOException("Could not read image file");
         }

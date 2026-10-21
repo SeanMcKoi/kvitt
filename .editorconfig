@@ -1,0 +1,5 @@
+root = true
+
+# Maven's resource filtering reads these as UTF-8, and IntelliJ otherwise saves them as ISO-8859-1
+[*.properties]
+charset = utf-8

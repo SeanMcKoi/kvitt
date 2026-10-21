@@ -5,8 +5,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-
 @Service
 public class UserService {
 
@@ -16,13 +14,6 @@ public class UserService {
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-    }
-
-    public List<UserResponse> getAllUsers() {
-        return userRepository.findAll()
-                .stream()
-                .map(user -> new UserResponse(user.getId(), user.getEmail()))
-                .toList();
     }
 
     public UserResponse createUser(CreateUserRequest request) {
@@ -38,16 +29,6 @@ public class UserService {
         User savedUser = userRepository.save(userToSave);
 
         return new UserResponse(savedUser.getId(), savedUser.getEmail());
-    }
-
-    public UserResponse getUserById(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "User not found with id: " + id
-                ));
-
-        return new UserResponse(user.getId(), user.getEmail());
     }
 
     public UserResponse getUserByEmail(String email) {

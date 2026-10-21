@@ -1,0 +1,80 @@
+package com.backend.receiptservice.events;
+
+import com.backend.kvitt.events.KvittTopics;
+import com.backend.kvitt.events.ReceiptScanRequest;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.apache.kafka.common.serialization.Serializer;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaAdmin;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
+import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
+import org.springframework.util.backoff.ExponentialBackOff;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Configuration
+@Profile("kafka")
+public class KafkaErrorHandlingConfig {
+
+    @Bean
+    public DefaultErrorHandler kafkaErrorHandler(KafkaProperties kafkaProperties) {
+        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
+                deadLetterTemplate(kafkaProperties),
+                // Partition -1 lets Kafka choose, so the dead-letter topic needs only one partition
+                (record, exception) -> new TopicPartition(
+                        record.topic() + KvittTopics.DEAD_LETTER_SUFFIX,
+                        -1
+                )
+        );
+
+        ExponentialBackOff backOff = new ExponentialBackOff(1_000, 2.0);
+        backOff.setMaxInterval(10_000);
+        backOff.setMaxElapsedTime(60_000);
+
+        return new DefaultErrorHandler(recoverer, backOff);
+    }
+
+    @Bean
+    public KafkaAdmin.NewTopics deadLetterTopics() {
+        return new KafkaAdmin.NewTopics(
+                deadLetterTopic(KvittTopics.RECEIPT_SCAN_REQUESTS)
+        );
+    }
+
+    private static KafkaTemplate<String, Object> deadLetterTemplate(KafkaProperties kafkaProperties) {
+        JacksonJsonSerializer<Object> json = new JacksonJsonSerializer<>();
+        json.setAddTypeInfo(false);
+
+        Map<Class<?>, Serializer<?>> serializers = new HashMap<>();
+        serializers.put(byte[].class, new ByteArraySerializer());
+        serializers.put(String.class, new StringSerializer());
+        serializers.put(ReceiptScanRequest.class, json);
+
+        DefaultKafkaProducerFactory<String, Object> producerFactory = new DefaultKafkaProducerFactory<>(
+                kafkaProperties.buildProducerProperties(),
+                new StringSerializer(),
+                new DelegatingByTypeSerializer(serializers)
+        );
+
+        return new KafkaTemplate<>(producerFactory);
+    }
+
+    private static NewTopic deadLetterTopic(String topic) {
+        return TopicBuilder.name(topic + KvittTopics.DEAD_LETTER_SUFFIX)
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
+}

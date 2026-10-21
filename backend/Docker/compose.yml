@@ -1,4 +1,3 @@
-
 services:
 
   consul:
@@ -6,10 +5,9 @@ services:
     container_name: kvitt-consul
     ports:
       - "8500:8500"
-      - "8600:8600/udp"
     command: "agent -server -ui -node=server-1 -bootstrap-expect=1 -client=0.0.0.0"
     healthcheck:
-      test: ["CMD", "consul", "members"]
+      test: [ "CMD", "consul", "members" ]
       interval: 5s
       timeout: 5s
       retries: 3
@@ -17,9 +15,6 @@ services:
   kafka:
     image: apache/kafka:4.1.0
     container_name: kafka
-    ports:
-      - "9092:9092"
-      - "29092:29092"
     environment:
       KAFKA_NODE_ID: 1
       CLUSTER_ID: kvitt-local-cluster
@@ -38,7 +33,7 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1"]
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1" ]
       interval: 10s
       timeout: 10s
       retries: 15
@@ -52,18 +47,20 @@ services:
       consul:
         condition: service_healthy
       auth-service:
-        condition: service_started
+        condition: service_healthy
       receipt-service:
-        condition: service_started
+        condition: service_healthy
       analytics-service:
-        condition: service_started
+        condition: service_healthy
       budget-service:
-        condition: service_started
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
     ports:
       - "8080:8080"
     environment:
       CONSUL_HOST: kvitt-consul
-      JWT_SECRET: ${JWT_SECRET:-your-256-bit-secret-your-256-bit-secret-your-256-bit-secret}
+      JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
 
   auth-db:
     image: postgres:17
@@ -72,23 +69,33 @@ services:
       POSTGRES_DB: auth_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "5433:5432"
     volumes:
       - auth-db-data:/var/lib/postgresql/data
+    healthcheck: &postgres-healthcheck
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  jwt-keygen:
+    image: eclipse-temurin:21-jre-alpine
+    volumes:
+      - jwt-keys:/keys
+    entrypoint: [ "sh", "-c", "[ -f /keys/jwt.private-key ] || (umask 077 && openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /keys/jwt.private-key)" ]
 
   auth-service:
     build:
       context: ..
       dockerfile: auth-service/Dockerfile
-    container_name: auth-service
+    volumes:
+      - jwt-keys:/run/secrets:ro
     depends_on:
+      jwt-keygen:
+        condition: service_completed_successfully
       consul:
         condition: service_healthy
       auth-db:
-        condition: service_started
-    ports:
-      - "8081:8081"
+        condition: service_healthy
     environment:
       CONSUL_HOST: kvitt-consul
       DB_HOST: auth-db
@@ -97,8 +104,15 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
-      JWT_SECRET: ${JWT_SECRET:-your-256-bit-secret-your-256-bit-secret-your-256-bit-secret}
-      JWT_EXPIRATION: 86400000
+      JWT_EXPIRATION: 3600000
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health > /dev/null || exit 1" ]
+      interval: &service-health-interval 10s
+      timeout: &service-health-timeout 5s
+      retries: &service-health-retries 12
+      start_period: &service-health-start 30s
 
   receipt-db:
     image: postgres:17
@@ -107,27 +121,24 @@ services:
       POSTGRES_DB: receipt_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "5434:5432"
     volumes:
       - receipt-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
 
   receipt-service:
     build:
       context: ..
       dockerfile: receipt-service/Dockerfile
-    container_name: receipt-service
+    # Don't also set GEMINI_API_KEY under environment: a blank value there overrides this file
     env_file:
       - ../.env
     depends_on:
       consul:
         condition: service_healthy
       receipt-db:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
-    ports:
-      - "8082:8082"
     environment:
       CONSUL_HOST: kvitt-consul
       DB_HOST: receipt-db
@@ -138,7 +149,15 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
-      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health > /dev/null || exit 1" ]
+      interval: *service-health-interval
+      timeout: *service-health-timeout
+      retries: *service-health-retries
+      start_period: *service-health-start
 
   analytics-db:
     image: postgres:17
@@ -147,25 +166,21 @@ services:
       POSTGRES_DB: analytics_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "5435:5432"
     volumes:
       - analytics-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
 
   analytics-service:
     build:
       context: ..
       dockerfile: analytics-service/Dockerfile
-    container_name: analytics-service
     depends_on:
       consul:
         condition: service_healthy
       analytics-db:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
-    ports:
-      - "8083:8083"
     environment:
       CONSUL_HOST: kvitt-consul
       DB_HOST: analytics-db
@@ -176,6 +191,15 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
+      JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health > /dev/null || exit 1" ]
+      interval: *service-health-interval
+      timeout: *service-health-timeout
+      retries: *service-health-retries
+      start_period: *service-health-start
 
   budget-db:
     image: postgres:17
@@ -184,25 +208,21 @@ services:
       POSTGRES_DB: budget_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "5436:5432"
     volumes:
       - budget-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
 
   budget-service:
     build:
       context: ..
       dockerfile: budget-service/Dockerfile
-    container_name: budget-service
     depends_on:
       consul:
         condition: service_healthy
       budget-db:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
-    ports:
-      - "8084:8084"
     environment:
       CONSUL_HOST: kvitt-consul
       SPRING_PROFILES_ACTIVE: kafka
@@ -212,10 +232,62 @@ services:
       DB_NAME: budget_db
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
+      JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
+    ports:
+      - "8084:8084"
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health > /dev/null || exit 1" ]
+      interval: *service-health-interval
+      timeout: *service-health-timeout
+      retries: *service-health-retries
+      start_period: *service-health-start
+
+  notification-db:
+    image: postgres:17
+    container_name: notification-db
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: notification-service/Dockerfile
+    depends_on:
+      consul:
+        condition: service_healthy
+      notification-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      CONSUL_HOST: kvitt-consul
+      SPRING_PROFILES_ACTIVE: kafka
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DB_HOST: notification-db
+      DB_PORT: 5432
+      DB_NAME: notification_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
+    ports:
+      - "8085:8085"
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8085/actuator/health > /dev/null || exit 1" ]
+      interval: *service-health-interval
+      timeout: *service-health-timeout
+      retries: *service-health-retries
+      start_period: *service-health-start
 
 volumes:
   auth-db-data:
   receipt-db-data:
   analytics-db-data:
   budget-db-data:
+  notification-db-data:
   kafka-data:
+  jwt-keys:
