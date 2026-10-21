@@ -20,7 +20,7 @@ import {
     OTHER_COLOR,
     OTHER_LABEL,
 } from "../../utils/chartColors";
-import { formatAmount, formatCompactAmount, formatMonth } from "../../utils/format";
+import { formatAmount, formatCategory, formatCompactAmount, formatMonth } from "../../utils/format";
 import { monthKeysBetween } from "../../utils/period";
 import type { DateRange } from "../../utils/period";
 
@@ -276,7 +276,7 @@ export default function MonthlyChart({
                             className="size-2.5 rounded-sm"
                             style={{ backgroundColor: item.color }}
                         />
-                        {item.name}
+                        {formatCategory(item.name)}
                     </li>
                 ))}
 
@@ -405,7 +405,7 @@ function MonthTooltip({
                                         className="size-2 rounded-sm"
                                         style={{ backgroundColor: item.color }}
                                     />
-                                    {item.name}
+                                    {formatCategory(item.name)}
                                 </span>
 
                                 <span className="text-gray-900 tabular-nums">

@@ -3,7 +3,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 import type { CategorySpent } from "../../services/analyticsService";
 import { OTHER_COLOR, UNCATEGORIZED } from "../../utils/chartColors";
-import { formatAmount, formatCompactAmount } from "../../utils/format";
+import { formatAmount, formatCategory, formatCompactAmount } from "../../utils/format";
 
 interface CategoryBreakdownProps {
     categories: CategorySpent[];
@@ -75,7 +75,7 @@ export default function CategoryBreakdown({
                                 <Tooltip
                                     formatter={(value, name) => [
                                         `${formatAmount(Number(value))} kr (${shareOf(Number(value)).toFixed(1)} %)`,
-                                        name,
+                                        formatCategory(String(name)),
                                     ]}
                                     contentStyle={{ borderRadius: 12, borderColor: "#e5e7eb", fontSize: 13 }}
                                 />
@@ -133,7 +133,7 @@ export default function CategoryBreakdown({
                                                     className="size-2.5 shrink-0 rounded-sm"
                                                     style={{ backgroundColor: colorOf(category.category) }}
                                                 />
-                                                {category.category}
+                                                {formatCategory(category.category)}
                                             </span>
 
                                             <span className="text-gray-900 tabular-nums">

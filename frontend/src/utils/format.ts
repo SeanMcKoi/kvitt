@@ -36,6 +36,20 @@ export function formatPercent(
     )} %`;
 }
 
+export function formatCategory(
+    category: string
+) {
+    return category
+        .toLowerCase()
+        .split("_")
+        .map((word, index) =>
+            index > 0 && word === "and"
+                ? word
+                : word.charAt(0).toUpperCase() + word.slice(1)
+        )
+        .join(" ");
+}
+
 export function formatMonth(
     month: string,
     year: "numeric" | "2-digit" = "numeric"

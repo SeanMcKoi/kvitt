@@ -99,7 +99,7 @@ public final class InsightRules {
                     new InsightDto(
                             "category-change",
                             isUp ? "negative" : "positive",
-                            "%s %s %s".formatted(category.category(), isUp ? "up" : "down", percent(change)),
+                            "%s %s %s".formatted(categoryLabel(category.category()), isUp ? "up" : "down", percent(change)),
                             "%s this period, vs %s on average in the %d periods before."
                                     .formatted(kroner(category.totalSpent()), kroner(average), inputs.baselinePeriods()),
                             InsightLink.category(category.category())
@@ -274,6 +274,29 @@ public final class InsightRules {
         format.setMaximumFractionDigits(2);
 
         return format.format(amount) + " kr";
+    }
+
+    static String categoryLabel(String category) {
+
+        StringBuilder label = new StringBuilder();
+
+        for (String word : category.toLowerCase(Locale.ROOT).split("_")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+
+            if (!label.isEmpty()) {
+                label.append(' ');
+            }
+
+            if (word.equals("and")) {
+                label.append(word);
+            } else {
+                label.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+            }
+        }
+
+        return label.toString();
     }
 
     static String percent(double fraction) {

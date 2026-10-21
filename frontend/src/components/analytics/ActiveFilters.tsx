@@ -1,3 +1,5 @@
+import { formatCategory } from "../../utils/format";
+
 interface ActiveFiltersProps {
     category: string | null;
     store: string | null;
@@ -27,7 +29,7 @@ export default function ActiveFilters({
             {category && (
                 <FilterChip
                     label="Category"
-                    value={category}
+                    value={formatCategory(category)}
                     onRemove={onClearCategory}
                 />
             )}
