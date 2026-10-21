@@ -36,9 +36,9 @@ public class BudgetController {
     public ResponseEntity<BudgetSummary> getBudgetSummary(
             @CurrentUserId Long userId
     ) {
-        return ResponseEntity.ok(
-                budgetService.getBudgetSummary(userId)
-        );
+        return budgetService.getBudgetSummary(userId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/me")

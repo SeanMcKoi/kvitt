@@ -83,12 +83,12 @@ public class BudgetService {
                 );
     }
 
-    public BudgetSummary getBudgetSummary(Long userId) {
+    public Optional<BudgetSummary> getBudgetSummary(Long userId) {
+        return budgetRepository.findByUserId(userId)
+                .map(budget -> buildSummary(userId, budget));
+    }
 
-        Budget budget = budgetRepository.findByUserId(userId)
-                .orElseThrow(() ->
-                        new RuntimeException("Budget not found")
-                );
+    private BudgetSummary buildSummary(Long userId, Budget budget) {
 
         BigDecimal spent =
                 getSpentThisMonth(userId);
