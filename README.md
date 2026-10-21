@@ -9,7 +9,7 @@ The backend is a set of Spring Boot microservices behind an API gateway. Each se
 ## Features
 
 - **Accounts:** register and log in. The session is a JWT kept in the browser, valid for one hour.
-- **Receipt scanning:** upload a photo of a receipt (iPhone HEIC images are converted to JPEG in the browser). Tesseract OCR, set up for Norwegian receipts, extracts the store, location, date, total and line items in the background, so you can keep using the app while it runs.
+- **Receipt scanning:** upload a photo of a receipt (iPhone HEIC images are converted to JPEG in the browser). The store, location, date, total and line items are extracted in the background, so you can keep using the app while it runs. Google Gemini reads the receipt when an API key is set; otherwise, or if Gemini fails, local Tesseract OCR set up for Norwegian receipts takes over.
 - **Notifications:** when a scan finishes, a notification appears under the bell in the navbar. Clicking it opens the receipt editor with the scanned result, and you verify it before it is saved.
 - **Manual entry:** add receipts by hand, and edit or delete existing ones.
 - **Analytics:** total spending, broken down by category, store and month.
@@ -60,7 +60,7 @@ The frontend only talks to the **API gateway**. The gateway checks the JWT and f
 | [`notification-service`](backend/notification-service) | 8085 | In-app notifications, built from receipt scan events | `notification_db` |
 | [`kvitt-events`](backend/kvitt-events) | – | Shared library with the Kafka event contract (not a running service) | – |
 
-The service ports above are published for their Swagger UIs. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes:
+The service ports above are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, for their Swagger UIs. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are likewise only published with `compose.dev.yml`:
 
 | Component | Host port | Role |
 |---|---|---|
@@ -75,7 +75,7 @@ The service ports above are published for their Swagger UIs. Supporting infrastr
 3. auth-service publishes the matching public key at `/.well-known/jwks.json` (the gateway has no route to it; the services fetch it from `auth-service:8081` on the Docker network). The private key is created on the first start by the one-shot `jwt-keygen` container and kept in the `jwt-keys` volume, which only auth-service mounts. Only auth-service can therefore issue tokens; everyone else can only check them.
 4. The gateway checks the token on every request except `/api/auth/login`, `/api/auth/register` and `/actuator/health`, and answers `401` when it is missing, expired or not signed by auth-service. It forwards valid requests, token included, to `lb://<service-name>`, which Spring Cloud LoadBalancer resolves through Consul. Only the routes in [`GatewayConfig`](backend/api-gateway/src/main/java/com/backend/apigateway/GatewayConfig.java) exist; services registered in Consul are not exposed automatically.
 5. Each service checks the token again itself (signature, expiry, issuer and `userId` claim) and takes the caller's id from the `userId` claim through `@CurrentUserId`. No URL contains a user id: analytics and budget use `/me`. A request that reaches a service without passing the gateway still needs a valid token.
-6. `compose.yml` publishes the gateway, the Consul UI and the services' Swagger UIs. Calling a service on its own port doesn't bypass authentication, because the service checks the token itself. The databases and Kafka are only reachable on the Docker network; [`compose.dev.yml`](backend/Docker/compose.dev.yml) publishes them for SQL clients and tests, and `./start` includes it.
+6. `compose.yml` only publishes the gateway and the Consul UI. [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, also publishes each service's port (for its Swagger UI), the databases and Kafka, for SQL clients and tests. Calling a service on its own port doesn't bypass authentication, because the service checks the token itself.
 
 #### Known limitations
 
@@ -135,26 +135,58 @@ A scan goes `QUEUED` → `PROCESSING` → `READY_FOR_REVIEW` → `SUBMITTED`, or
 
 ```text
 kvitt/
-├── start, stop, rebuild        # Bash scripts that run the whole stack
-├── frontend/                   # React + Vite app
+├── start, stop, rebuild          # Bash scripts that run the whole stack
+├── frontend/                     # React + Vite single-page app
 │   └── src/
-│       ├── pages/              # Dashboard, Receipts, Analytics, Budget, Login
-│       ├── components/         # UI components (auth, layout, notifications, receipts)
-│       ├── hooks/              # useNotifications (live updates for the bell)
-│       └── services/           # API clients, one per backend service
+│       ├── App.tsx               # Routes and the signed-in user's state
+│       ├── layouts/              # AppLayout: navbar, notification bell, review modal
+│       ├── pages/                # Dashboard, Receipts, Analytics, Budget, Login
+│       ├── components/           # UI components (auth, layout, notifications, receipts)
+│       ├── hooks/                # useNotifications (live updates for the bell)
+│       ├── services/             # API clients, one per backend service
+│       ├── types/                # TypeScript types for the API's requests and responses
+│       └── utils/                # Image conversion and in-app receipt events
 └── backend/
-    ├── Docker/compose.yml      # Gateway, services, databases, Kafka and Consul
-    ├── Docker/compose.dev.yml  # Publishes the databases and Kafka for development
-    ├── api-gateway/
-    ├── auth-service/
-    ├── receipt-service/
-    ├── analytics-service/
-    ├── budget-service/
-    ├── notification-service/
-    └── kvitt-events/           # Shared Kafka event contract (plain library jar)
+    ├── .env.example              # Template for backend/.env (GEMINI_API_KEY)
+    ├── Docker/
+    │   ├── compose.yml           # Gateway, services, databases, Kafka and Consul
+    │   └── compose.dev.yml       # Also publishes the service, database and Kafka ports
+    ├── api-gateway/              # Spring Cloud Gateway: JWT check and routing
+    ├── auth-service/             # Accounts, login and token signing
+    ├── receipt-service/          # Receipts, OCR and scanning; owns the receipt data
+    │   ├── scripts/              # Generates the mock receipts below
+    │   └── src/test/resources/mock-receipts/  # Ready-made receipt images to upload
+    ├── analytics-service/        # Spending statistics, built from receipt events
+    ├── budget-service/           # Budgets, fixed expenses and monthly history
+    ├── notification-service/     # In-app notifications and the live SSE stream
+    ├── kvitt-events/             # Shared Kafka event contract (plain library jar)
+    └── kvitt-monolith/           # The earlier single-application version, kept for reference
 ```
 
-Each service is a standalone Maven project with its own `pom.xml`, Maven wrapper and `Dockerfile`. Services with a database keep their Flyway migrations in `src/main/resources/db/migration`.
+Each service is a standalone Maven project with its own `pom.xml`, Maven wrapper and `Dockerfile`. Inside a service the code is grouped by feature (`receipt/`, `scan/`, `ocr/`, `events/`, `security/` and so on) rather than by layer, so a controller, its service, entities and repository sit together. Services with a database keep their Flyway migrations in `src/main/resources/db/migration`.
+
+`kvitt-monolith` is not started by `./start` or `compose.yml`.
+
+### Architecture choices
+
+#### Backend
+
+- **Microservices split by business area.** Accounts, receipts, analytics, budgets and notifications change for different reasons and have different load: OCR is heavy, while analytics and budgets are mostly reads. As separate services they can be built, deployed, scaled and fail independently. More receipt-service instances means more OCR capacity, for example, without touching the rest. The project started as a monolith (`kvitt-monolith`) and was split up from there.
+- **A database per service.** No service reads another's tables, so each one can change its schema without breaking the others. The cost is that data is duplicated: analytics and budget keep their own copy of what they need from receipts.
+- **Events instead of service-to-service calls.** receipt-service publishes what happened to Kafka, and the other services update their copy from that. Showing analytics or a budget therefore never depends on receipt-service being up, at the cost of the numbers being updated a moment after a receipt is saved instead of instantly. The outbox pattern ensures an event is never lost when Kafka is down (see [Reliable delivery](#reliable-delivery)).
+- **One entry point.** The frontend only knows the gateway, so services can move, restart or run as several instances without the frontend noticing. Consul tells the gateway where each service is and whether it is healthy.
+- **Tokens signed with a private key (RS256).** Only auth-service holds the private key, so only it can issue tokens. Every other service verifies tokens with the public key, without calling auth-service on each request and without sharing a secret.
+- **Background scanning.** OCR takes seconds, so uploads return at once and are processed from a Kafka queue. The user can keep working, and a restart doesn't lose a scan in progress.
+- **Standalone Maven projects with a shared contract.** Each service builds on its own. The only shared code is `kvitt-events`, the event classes, so producers and consumers agree on the message format without depending on each other's code.
+
+#### Frontend
+
+- **A single-page app built with React, TypeScript and Vite.** The whole UI loads once and then only talks to the API, so moving between pages is instant. TypeScript catches mismatches between the UI and the API's request and response shapes at compile time.
+- **One API client per backend service** in `services/`, mirroring the backend. Each one wraps `fetch`, adds the token and turns error responses into exceptions, so pages and components never build URLs or headers themselves.
+- **Pages and components.** `pages/` holds one component per route that loads its own data; `components/` holds reusable pieces grouped by feature. `AppLayout` holds what every signed-in page shares: the navbar, the notification bell and the receipt review modal.
+- **No global state library.** The only app-wide state is the signed-in user and token, kept in `App.tsx` and passed down. The few events that cross the component tree, such as a scan submitted on the dashboard that the notification bell needs to hear about, go through a small event bus in `utils/receiptEvents.ts`. That covers the app's needs without Redux or similar.
+- **Live updates with a fallback.** `useNotifications` listens to notification-service's Server-Sent Events stream and falls back to polling if the stream drops, so notifications arrive instantly but still arrive without the stream.
+- **Tailwind CSS** for styling directly in the components, without separate stylesheets to keep in sync.
 
 ## Getting started
 
@@ -174,7 +206,34 @@ cd frontend
 npm install
 ```
 
-### 2. Start the stack
+### 2. Create `backend/.env`
+
+Docker Compose reads `backend/.env`, so it has to exist even if you don't set anything in it. Create it from the template:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Check [`backend/.env.example`](backend/.env.example) for reference: it lists every variable `backend/.env` can contain, with a comment explaining each one. At the moment that is only `GEMINI_API_KEY`.
+
+#### Gemini API key (optional, but recommended)
+
+receipt-service reads receipts in two ways:
+
+- **With a key:** Google Gemini reads the photo. It handles crumpled receipts, busy backgrounds and unusual layouts much better, and gets the line items right far more often.
+- **Without a key:** local Tesseract OCR with regex parsers is used. It works offline and costs nothing, but expect to correct more by hand.
+
+Everything else works the same either way, and if a Gemini request fails the scan falls back to Tesseract automatically.
+
+To use Gemini, create a free key at [Google AI Studio](https://aistudio.google.com/api-keys) and put it in `backend/.env`, in the same format as in `backend/.env.example`:
+
+```bash
+GEMINI_API_KEY=your-key-here
+```
+
+Leave the value empty to use Tesseract only. `backend/.env` is ignored by Git, so the key isn't committed. After changing it, restart receipt-service with `./start`.
+
+### 3. Start the stack
 
 From the repository root (`./start` checks that the folder is named `kvitt`):
 
@@ -191,7 +250,18 @@ The first build downloads Maven dependencies and base images, so it takes a few 
 | Frontend | http://localhost:5173 |
 | API gateway | http://localhost:8080/api |
 | Consul UI | http://localhost:8500 |
-| Swagger UI | [auth](http://localhost:8081/swagger-ui/index.html) · [receipts](http://localhost:8082/swagger-ui/index.html) · [analytics](http://localhost:8083/swagger-ui/index.html) · [budget](http://localhost:8084/swagger-ui/index.html) · [notifications](http://localhost:8085/swagger-ui/index.html). Click **Authorize** and paste a token from `POST /api/auth/login` |
+| Swagger UI | [auth](http://localhost:8081/swagger-ui/index.html) · [receipts](http://localhost:8082/swagger-ui/index.html) · [analytics](http://localhost:8083/swagger-ui/index.html) · [budget](http://localhost:8084/swagger-ui/index.html) · [notifications](http://localhost:8085/swagger-ui/index.html) (see below for signing in) |
+
+#### Using Swagger UI
+
+Every endpoint except login and register needs a token, so get one first:
+
+1. Open the [auth Swagger UI](http://localhost:8081/swagger-ui/index.html), expand `POST /api/auth/login` and click **Try it out**.
+2. Enter `{ "email": "demo@user.com", "password": "password123" }` and click **Execute**.
+3. Copy the `token` value from the response body, without the quotes.
+4. Open the Swagger UI of the service you want to call, click **Authorize** at the top right, paste the token (without `Bearer `) and click **Authorize**.
+
+Swagger now sends the token with every request on that page. The token is valid for one hour; after that, requests return `401` and you need a new one. Each service's Swagger UI keeps its own token, so authorize again on each one. auth-service's Swagger UI has no **Authorize** button because its endpoints don't need a token.
 
 Log in with the demo user, or register a new account on the login page:
 
@@ -200,7 +270,17 @@ Log in with the demo user, or register a new account on the login page:
 
 The demo user is created by auth-service's Flyway migrations and starts with no receipts.
 
-### 3. Stop the stack
+#### Test receipts
+
+To try scanning without photographing your own receipts, upload one of the mock receipts in [`backend/receipt-service/src/test/resources/mock-receipts`](backend/receipt-service/src/test/resources/mock-receipts):
+
+- **`*.png`:** clean, flat scans of Norwegian grocery receipts (Bunnpris, Coop Extra, Kiwi, Meny and Rema 1000).
+- **`*_photo.jpg`:** the same receipts made to look like phone photos, with tilt, uneven light and noise. These are harder to read and show how scanning copes with real photos.
+- **`expected.json`:** what is actually printed on each receipt, so you can compare it with what the scan found.
+
+The stores are real chains, so they are recognised, but the addresses, phone numbers and receipt numbers are made up. The images are generated by [`scripts/generate_mock_receipts.py`](backend/receipt-service/scripts/generate_mock_receipts.py) (needs Python and `pip install pillow`). It uses a fixed random seed, so running it again recreates the same files; edit the script to add receipts, and see the top of it for usage.
+
+### 4. Stop the stack
 
 ```bash
 ./stop
@@ -231,17 +311,19 @@ docker compose up -d --build receipt-service
 docker compose logs -f receipt-service
 ```
 
-The service containers have no fixed names (`docker-receipt-service-1` and so on), so use `docker compose logs` in `backend/Docker` rather than `docker logs`. That also lets you run several instances of a service, which the gateway load-balances across through Consul. A host port can only belong to one container, so first remove the service's `ports` entry (its Swagger UI) from `compose.yml`:
+The service containers have no fixed names (`docker-receipt-service-1` and so on), so use `docker compose logs` in `backend/Docker` rather than `docker logs`. That also lets you run several instances of a service, which the gateway load-balances across through Consul. A host port can only belong to one container, so scale with `compose.yml` on its own, without `compose.dev.yml` and its fixed service ports:
 
 ```bash
-docker compose up -d --scale receipt-service=3
+docker compose --env-file ../.env up -d --scale receipt-service=3
 ```
+
+Don't scale budget-service above one instance yet: every instance runs the monthly budget history job, and they would collide.
 
 If you change `kvitt-events`, rebuild `receipt-service`, `analytics-service`, `budget-service` and `notification-service`. Each of them compiles its own copy of the library.
 
 ### Run a service from your IDE
 
-Each service's `application.properties` defaults to `localhost` and the published ports (the databases and Kafka need `compose.dev.yml`), so you can stop one container and run that service from IntelliJ or Maven against the rest of the stack. Services fetch auth-service's public key from `http://localhost:8081/.well-known/jwks.json`. To run auth-service itself, give it the signing key from the `jwt-keys` volume:
+Each service's `application.properties` defaults to `localhost` and the ports published by `compose.dev.yml`, so you can stop one container and run that service from IntelliJ or Maven against the rest of the stack. Services fetch auth-service's public key from `http://localhost:8081/.well-known/jwks.json`. To run auth-service itself, give it the signing key from the `jwt-keys` volume:
 
 ```bash
 cd backend/Docker
@@ -377,7 +459,7 @@ Everything runs with development defaults, and all credentials in the repository
 - **Token signing key:** created automatically in the `jwt-keys` volume on the first start, and only mounted into auth-service. To rotate it, run `docker compose down`, then `docker volume rm docker_jwt-keys`, then start again; everyone has to log in again. `docker compose down -v` (and `./rebuild`) deletes it too.
 - **`JWT_EXPIRATION`:** the token lifetime in milliseconds, `3600000` (one hour) by default.
 - **`JWT_JWK_SET_URI`** and **`JWT_ISSUER`:** where the gateway and services fetch the public key, and the issuer they require. Docker sets the URI to `http://auth-service:8081/.well-known/jwks.json`; outside Docker it defaults to `localhost:8081`.
-- **`GEMINI_API_KEY`** goes in `backend/.env` (see [`backend/.env.example`](backend/.env.example)); receipt-service reads it from there.
+- **`GEMINI_API_KEY`** (optional, but recommended) goes in `backend/.env` (see [`backend/.env.example`](backend/.env.example)); receipt-service reads it from there. Without it, receipts are read with Tesseract only. See [Gemini API key](#gemini-api-key-optional-but-recommended).
 - Database credentials and the Kafka and Consul hosts are environment variables in [`backend/Docker/compose.yml`](backend/Docker/compose.yml).
 - The Spring profile `kafka` turns on the Kafka producer and consumers. Docker sets it for receipt-, analytics-, budget- and notification-service. receipt-service and analytics-service also have a `local` profile that switches Kafka off entirely.
 
