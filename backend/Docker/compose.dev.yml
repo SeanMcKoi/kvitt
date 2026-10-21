@@ -1,5 +1,9 @@
-# Dev-only access from your machine to the databases and Kafka:
+# Dev-only access from your machine to the databases, Kafka and each service directly
+# (bypassing the gateway):
 # docker compose -f compose.yml -f compose.dev.yml up
+#
+# The fixed service ports below stop those services from being scaled, so use compose.yml
+# on its own with --scale.
 services:
 
   kafka:
@@ -25,3 +29,23 @@ services:
   notification-db:
     ports:
       - "5437:5432"
+
+  auth-service:
+    ports:
+      - "8081:8081"
+
+  receipt-service:
+    ports:
+      - "8082:8082"
+
+  analytics-service:
+    ports:
+      - "8083:8083"
+
+  budget-service:
+    ports:
+      - "8084:8084"
+
+  notification-service:
+    ports:
+      - "8085:8085"
