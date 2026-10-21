@@ -1,0 +1,31 @@
+# Dev-only access from your machine to the databases and Kafka:
+#   docker compose -f compose.yml -f compose.dev.yml up
+#
+# Without an IP, Docker publishes these on every network interface. To keep them on your own
+# machine, set "ip": "127.0.0.1" under Docker Desktop > Settings > Docker Engine.
+services:
+
+  kafka:
+    ports:
+      - "29092:29092"             # for clients outside Docker
+
+  # Databases, for SQL clients and the services' @SpringBootTest tests
+  auth-db:
+    ports:
+      - "5433:5432"
+
+  receipt-db:
+    ports:
+      - "5434:5432"
+
+  analytics-db:
+    ports:
+      - "5435:5432"
+
+  budget-db:
+    ports:
+      - "5436:5432"
+
+  notification-db:
+    ports:
+      - "5437:5432"
