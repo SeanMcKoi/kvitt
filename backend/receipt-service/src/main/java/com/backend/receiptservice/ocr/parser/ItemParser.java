@@ -1,6 +1,7 @@
 package com.backend.receiptservice.ocr.parser;
 
 import com.backend.receiptservice.ocr.ItemCategorizer;
+import com.backend.receiptservice.ocr.MultiBuyLine;
 import com.backend.receiptservice.receipt.ReceiptItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +50,10 @@ public class ItemParser {
                 continue;
             }
 
+            if (MultiBuyLine.applyToLastItem(cleaned, items)) {
+                continue;
+            }
+
             Matcher matcher = END_PRICE_PATTERN.matcher(cleaned);
             if (matcher.find()) {
                 BigDecimal price = parseAmount(matcher.group(1));
@@ -61,12 +66,14 @@ public class ItemParser {
                 String rawName = cleaned.substring(0, matcher.start()).trim();
                 String cleanName = sanitizeName(rawName);
 
-                // Handle deposit lines "+ Pant" by folding them into previous item
+                // Deposit is its own item, as in the other parsers, so it doesn't inflate the drink's unit price
                 if (cleanName.equalsIgnoreCase("+ PANT") || cleanName.equalsIgnoreCase("PANT")) {
-                    if (!items.isEmpty()) {
-                        ReceiptItem previous = items.get(items.size() - 1);
-                        previous.setPrice(previous.getPrice().add(price));
-                    }
+                    ReceiptItem pant = new ReceiptItem();
+                    pant.setName("+ Pant");
+                    pant.setPrice(price);
+                    pant.setQuantity(BigDecimal.ONE);
+                    pant.setCategory(categorizer.categorize("+ Pant"));
+                    items.add(pant);
                     continue;
                 }
 

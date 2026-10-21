@@ -1,6 +1,7 @@
 package com.backend.receiptservice.ocr.strategy;
 
 import com.backend.receiptservice.ocr.ItemCategorizer;
+import com.backend.receiptservice.ocr.MultiBuyLine;
 import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.receipt.ReceiptItem;
 import org.springframework.stereotype.Component;
@@ -26,9 +27,6 @@ public class NorgesGruppenStrategy implements ReceiptParsingStrategy {
     private static final Pattern ITEM_PATTERN = Pattern.compile(
             "^(.*?)(?:\\s+(\\d{1,2}%?))?\\s+(\\d{1,3}[.,,\\s]\\d{2}|\\d{3,5})\\s*(?:[iIaA1%L]|\\(\\w\\))?[\\s:;\"'\\-]*$"
     );
-
-    // Extracts quantity indicators like 'X6', '6X', or '2 STK'
-    private static final Pattern QTY_PATTERN = Pattern.compile("(?i)\\b(?:X(\\d+)|(\\d+)X|(\\d+)\\s*STK)\\b");
 
     @Override
     public boolean supports(String merchant) {
@@ -80,6 +78,10 @@ public class NorgesGruppenStrategy implements ReceiptParsingStrategy {
                 break;
             }
 
+            if (MultiBuyLine.applyToLastItem(line, items)) {
+                continue;
+            }
+
             Matcher matcher = ITEM_PATTERN.matcher(line);
             if (matcher.find()) {
                 String rawName = matcher.group(1).trim();
@@ -101,14 +103,12 @@ public class NorgesGruppenStrategy implements ReceiptParsingStrategy {
                     continue;
                 }
 
-                // --- QUANTITY LOGIC ---
-                BigDecimal quantity = extractQuantity(rawName);
-
+                // Quantity comes from a following "3 X 24,90" line, never from pack sizes in the name
                 if (cleanName.length() >= 2) {
                     ReceiptItem item = new ReceiptItem();
                     item.setName(cleanName);
                     item.setPrice(price);
-                    item.setQuantity(quantity);
+                    item.setQuantity(BigDecimal.ONE);
                     item.setCategory(categorizer.categorize(cleanName));
                     items.add(item);
                 }
@@ -120,20 +120,6 @@ public class NorgesGruppenStrategy implements ReceiptParsingStrategy {
     private boolean isPantLine(String cleanName) {
         String upper = cleanName.toUpperCase(Locale.ROOT);
         return upper.equals("PANT") || upper.equals("+ PANT") || upper.endsWith("+ PANT") || upper.startsWith("PANT ");
-    }
-
-    private BigDecimal extractQuantity(String rawName) {
-        Matcher qtyMatcher = QTY_PATTERN.matcher(rawName);
-        if (qtyMatcher.find()) {
-            String qStr = qtyMatcher.group(1) != null ? qtyMatcher.group(1) :
-                    qtyMatcher.group(2) != null ? qtyMatcher.group(2) : qtyMatcher.group(3);
-            if (qStr != null) {
-                try {
-                    return new BigDecimal(qStr);
-                } catch (Exception ignored) {}
-            }
-        }
-        return BigDecimal.ONE;
     }
 
     private String cleanName(String name) {

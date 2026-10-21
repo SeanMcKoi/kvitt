@@ -67,6 +67,13 @@ public class GeminiReceiptStrategy {
                 1. Clean item names: remove tax flags (e.g., '15%', '25%') and leading/trailing OCR artifacts (like ';', ':', '|').
                 2. If bottle deposit ('Pant' or '+ Pant') appears, keep it as its own separate item named '+ Pant'.
                 3. Ensure receiptDate is in strict ISO format YYYY-MM-DD.
+                4. "price" is the price of ONE unit and "quantity" is how many units were bought, so price x quantity is the line total.
+                   When the same item is bought several times, the receipt shows the line total on the item line and a line like
+                   "3 X 24,90" below it: return quantity 3 and price 24.90, not quantity 1 and price 74.70.
+                5. A multipack (e.g. '6PK', '6X0,5L', '12STK', '4X125G') bought once is ONE unit: quantity 1 and price = the pack price.
+                   Never turn the pack size into the quantity, and keep the pack size in the item name so a 6-pack and a single
+                   can of the same drink stay different items.
+                6. Weighed goods (lines like '0,846 kg x kr 27,90'): quantity 1 and price = the line total.
                 """;
 
         String actualMimeType = (mimeType != null && mimeType.contains("png")) ? "image/png" : "image/jpeg";

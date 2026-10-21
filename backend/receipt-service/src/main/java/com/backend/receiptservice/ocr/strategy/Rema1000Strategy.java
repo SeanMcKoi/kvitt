@@ -1,6 +1,7 @@
 package com.backend.receiptservice.ocr.strategy;
 
 import com.backend.receiptservice.ocr.ItemCategorizer;
+import com.backend.receiptservice.ocr.MultiBuyLine;
 import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.receipt.ReceiptItem;
 import org.springframework.stereotype.Component;
@@ -67,6 +68,10 @@ public class Rema1000Strategy implements ReceiptParsingStrategy {
 
             if (upper.contains("VARER") || upper.contains("BANK") || upper.contains("MVA%")) {
                 break;
+            }
+
+            if (MultiBuyLine.applyToLastItem(line, items)) {
+                continue;
             }
 
             Matcher matcher = ITEM_PATTERN.matcher(line);
