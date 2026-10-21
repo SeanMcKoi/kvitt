@@ -7,6 +7,7 @@ interface CreateReceiptItem {
   name: string;
   quantity: number;
   price: number;
+  category?: string;
 }
 
 interface ReceiptData {
