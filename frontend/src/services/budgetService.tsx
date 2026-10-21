@@ -34,10 +34,9 @@ export interface BudgetHistory {
 }
 
 export async function getBudget(
-  userId: number,
   token: string,
 ): Promise<Budget | null> {
-  const response = await fetch(`${API_URL}/budget/${userId}`, {
+  const response = await fetch(`${API_URL}/budget/me`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -55,11 +54,10 @@ export async function getBudget(
 }
 
 export async function saveBudget(
-  userId: number,
   amount: number,
   token: string,
 ): Promise<Budget> {
-  const response = await fetch(`${API_URL}/budget/${userId}`, {
+  const response = await fetch(`${API_URL}/budget/me`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -78,10 +76,9 @@ export async function saveBudget(
 }
 
 export async function getBudgetSummary(
-  userId: number,
   token: string,
 ): Promise<BudgetSummary | null> {
-  const response = await fetch(`${API_URL}/budget/${userId}/summary`, {
+  const response = await fetch(`${API_URL}/budget/me/summary`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -99,10 +96,9 @@ export async function getBudgetSummary(
 }
 
 export async function getFixedExpenses(
-  userId: number,
   token: string,
 ): Promise<FixedExpense[]> {
-  const response = await fetch(`${API_URL}/budget/${userId}/fixed-expenses`, {
+  const response = await fetch(`${API_URL}/budget/me/fixed-expenses`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -116,12 +112,11 @@ export async function getFixedExpenses(
 }
 
 export async function addFixedExpense(
-  userId: number,
   amount: number,
   category: string,
   token: string,
 ): Promise<FixedExpense> {
-  const response = await fetch(`${API_URL}/budget/${userId}/fixed-expenses`, {
+  const response = await fetch(`${API_URL}/budget/me/fixed-expenses`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -141,12 +136,11 @@ export async function addFixedExpense(
 }
 
 export async function deleteFixedExpense(
-  userId: number,
   expenseId: number,
   token: string,
 ): Promise<void> {
   const response = await fetch(
-    `${API_URL}/budget/${userId}/fixed-expenses/${expenseId}`,
+    `${API_URL}/budget/me/fixed-expenses/${expenseId}`,
     {
       method: "DELETE",
       headers: {
@@ -161,10 +155,9 @@ export async function deleteFixedExpense(
 }
 
 export async function getBudgetHistory(
-  userId: number,
   token: string,
 ): Promise<BudgetHistory[]> {
-  const response = await fetch(`${API_URL}/budget/${userId}/history`, {
+  const response = await fetch(`${API_URL}/budget/me/history`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

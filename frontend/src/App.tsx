@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import type { User } from "./types/auth";
 
-import { getStoredToken, getStoredUser, logout } from "./services/authService";
+import {
+  getStoredToken,
+  getStoredUser,
+  getTokenExpiry,
+  logout,
+} from "./services/authService";
 
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -32,6 +37,23 @@ export default function App() {
     setToken(null);
     logout();
   };
+
+  // Logs out when the token expires, instead of leaving every request failing with 401
+  useEffect(() => {
+    const expiry = token ? getTokenExpiry(token) : null;
+
+    if (expiry === null) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setUser(null);
+      setToken(null);
+      logout();
+    }, Math.max(expiry - Date.now(), 0));
+
+    return () => clearTimeout(timer);
+  }, [token]);
 
   return (
     <BrowserRouter>

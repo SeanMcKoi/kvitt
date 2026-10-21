@@ -67,7 +67,34 @@ export async function register(email: string, password: string): Promise<void> {
 }
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  const token = localStorage.getItem(TOKEN_KEY);
+
+  // An expired token only gets 401s, so treat it as logged out
+  if (token) {
+    const expiry = getTokenExpiry(token);
+
+    if (expiry === null || expiry <= Date.now()) {
+      logout();
+      return null;
+    }
+  }
+
+  return token;
+}
+
+/**
+ * When the token expires (its "exp" claim) in milliseconds since the epoch, or null if it
+ * can't be read. The signature isn't checked here; the backend does that.
+ */
+export function getTokenExpiry(token: string): number | null {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(payload));
+
+    return typeof exp === "number" ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
 }
 
 export function getStoredUser(): User | null {

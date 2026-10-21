@@ -1,82 +1,98 @@
 package com.backend.authservice.auth;
 
-import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
+import java.math.BigInteger;
+import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
+import java.security.MessageDigest;
+import java.security.interfaces.RSAPrivateCrtKey;
+import java.security.interfaces.RSAPublicKey;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.RSAPublicKeySpec;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
 
+/**
+ * Signs tokens with an RSA private key (RS256). Other services verify them with the public key
+ * from /.well-known/jwks.json, so only this service can issue tokens.
+ */
 @Service
 public class JwtService {
 
-    @Value("${jwt.secret:your-256-bit-secret-your-256-bit-secret-your-256-bit-secret}")
-    private String secret;
+    private final RSAPrivateCrtKey privateKey;
+    private final RSAPublicKey publicKey;
+    private final String keyId;
+    private final String issuer;
+    private final long expiration;
 
-    @Value("${jwt.expiration:86400000}") // 24 hours in milliseconds
-    private Long expiration;
-
-    public String generateToken(String email, Long userId) {
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", userId);
-        return createToken(claims, email);
+    public JwtService(
+            @Value("${jwt.private-key}") String privateKeyPem,
+            @Value("${jwt.issuer}") String issuer,
+            @Value("${jwt.expiration}") long expiration
+    ) throws GeneralSecurityException {
+        this.privateKey = parsePrivateKey(privateKeyPem);
+        this.publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(
+                new RSAPublicKeySpec(privateKey.getModulus(), privateKey.getPublicExponent())
+        );
+        this.keyId = base64Url(MessageDigest.getInstance("SHA-256").digest(publicKey.getEncoded()))
+                .substring(0, 16);
+        this.issuer = issuer;
+        this.expiration = expiration;
     }
 
-    private String createToken(Map<String, Object> claims, String subject) {
+    public String generateToken(String email, Long userId) {
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + expiration);
 
         return Jwts.builder()
-                .claims(claims)
-                .subject(subject)
+                .header().keyId(keyId).and()
+                .issuer(issuer)
+                .subject(email)
+                .claim("userId", userId)
                 .issuedAt(now)
-                .expiration(expiryDate)
-                .signWith(getSigningKey())
+                .expiration(new Date(now.getTime() + expiration))
+                .signWith(privateKey, Jwts.SIG.RS256)
                 .compact();
     }
 
-    public String extractEmail(String token) {
-        return extractClaim(token, Claims::getSubject);
+    /** The public key as a JSON Web Key (RFC 7517). */
+    public Map<String, Object> publicJwk() {
+        return Map.of(
+                "kty", "RSA",
+                "use", "sig",
+                "alg", "RS256",
+                "kid", keyId,
+                "n", base64Url(unsigned(publicKey.getModulus())),
+                "e", base64Url(unsigned(publicKey.getPublicExponent()))
+        );
     }
 
-    public Long extractUserId(String token) {
-        return extractClaim(token, claims -> claims.get("userId", Long.class));
+    /** Accepts a PKCS#8 key ("BEGIN PRIVATE KEY"), as PEM or as its base64 on one line. */
+    private static RSAPrivateCrtKey parsePrivateKey(String pem) throws GeneralSecurityException {
+        if (pem.contains("BEGIN RSA PRIVATE KEY")) {
+            throw new IllegalArgumentException(
+                    "JWT_PRIVATE_KEY must be PKCS#8; convert it with: openssl pkcs8 -topk8 -nocrypt"
+            );
+        }
+
+        String base64 = pem.replaceAll("-----[A-Z ]+-----", "").replaceAll("\\s", "");
+
+        return (RSAPrivateCrtKey) KeyFactory.getInstance("RSA").generatePrivate(
+                new PKCS8EncodedKeySpec(Base64.getDecoder().decode(base64))
+        );
     }
 
-    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
+    // JWK numbers are unsigned big-endian, without the sign byte BigInteger may add
+    private static byte[] unsigned(BigInteger value) {
+        byte[] bytes = value.toByteArray();
+        return bytes[0] == 0 ? Arrays.copyOfRange(bytes, 1, bytes.length) : bytes;
     }
 
-    private Claims extractAllClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
-
-    public boolean isTokenValid(String token, String email) {
-        final String tokenEmail = extractEmail(token);
-        return (tokenEmail.equals(email) && !isTokenExpired(token));
-    }
-
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
-    }
-
-    private SecretKey getSigningKey() {
-        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        return Keys.hmacShaKeyFor(keyBytes);
+    private static String base64Url(byte[] bytes) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

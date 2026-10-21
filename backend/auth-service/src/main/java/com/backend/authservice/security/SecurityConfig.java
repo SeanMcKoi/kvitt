@@ -28,6 +28,7 @@ public class SecurityConfig {
                                 "/actuator/health",
                                 "/api/auth/login",
                                 "/api/auth/register",
+                                "/.well-known/jwks.json",
                                 "/error",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

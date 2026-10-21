@@ -37,29 +37,25 @@ async function getAnalytics<T>(path: string, token: string): Promise<T> {
 }
 
 export function getSpendingSummary(
-  userId: number,
   token: string,
 ): Promise<SpendingSummary> {
-  return getAnalytics(`/user/${userId}/summary`, token);
+  return getAnalytics(`/me/summary`, token);
 }
 
 export function getSpendingByCategory(
-  userId: number,
   token: string,
 ): Promise<CategorySpent[]> {
-  return getAnalytics(`/user/${userId}/by-category`, token);
+  return getAnalytics(`/me/by-category`, token);
 }
 
 export function getSpendingByStore(
-  userId: number,
   token: string,
 ): Promise<StoreSpent[]> {
-  return getAnalytics(`/user/${userId}/by-store`, token);
+  return getAnalytics(`/me/by-store`, token);
 }
 
 export function getSpendingByMonth(
-  userId: number,
   token: string,
 ): Promise<MonthlySpent[]> {
-  return getAnalytics(`/user/${userId}/by-month`, token);
+  return getAnalytics(`/me/by-month`, token);
 }

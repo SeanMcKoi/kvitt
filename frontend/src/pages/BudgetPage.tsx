@@ -80,10 +80,10 @@ export default function BudgetPage({ user, token }: BudgetPageProps) {
     async function loadBudget() {
       try {
         const [budget, summary, expenses, history] = await Promise.all([
-          getBudget(user.id, token),
-          getBudgetSummary(user.id, token),
-          getFixedExpenses(user.id, token),
-          getBudgetHistory(user.id, token),
+          getBudget(token),
+          getBudgetSummary(token),
+          getFixedExpenses(token),
+          getBudgetHistory(token),
         ]);
 
         if (cancelled) {
@@ -136,10 +136,10 @@ export default function BudgetPage({ user, token }: BudgetPageProps) {
 
   async function refreshBudget() {
     const [budget, summary, expenses, history] = await Promise.all([
-      getBudget(user.id, token),
-      getBudgetSummary(user.id, token),
-      getFixedExpenses(user.id, token),
-      getBudgetHistory(user.id, token),
+      getBudget(token),
+      getBudgetSummary(token),
+      getFixedExpenses(token),
+      getBudgetHistory(token),
     ]);
 
     if (budget) {
@@ -177,7 +177,7 @@ export default function BudgetPage({ user, token }: BudgetPageProps) {
       setError("");
       setIsSaving(true);
 
-      await saveBudget(user.id, budgetAmount, token);
+      await saveBudget(budgetAmount, token);
 
       await refreshBudget();
     } catch (error) {
@@ -207,7 +207,6 @@ export default function BudgetPage({ user, token }: BudgetPageProps) {
       setIsAddingExpense(true);
 
       await addFixedExpense(
-        user.id,
         expenseAmount,
         fixedExpenseCategory,
         token,
@@ -230,7 +229,7 @@ export default function BudgetPage({ user, token }: BudgetPageProps) {
     try {
       setError("");
 
-      await deleteFixedExpense(user.id, expenseId, token);
+      await deleteFixedExpense(expenseId, token);
 
       await refreshBudget();
     } catch (error) {

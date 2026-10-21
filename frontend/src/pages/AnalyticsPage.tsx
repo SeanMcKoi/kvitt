@@ -36,10 +36,10 @@ export default function AnalyticsPage({ user, token }: AnalyticsPageProps) {
     try {
       const [summaryData, categoryData, storeData, monthData] =
         await Promise.all([
-          getSpendingSummary(user.id, token),
-          getSpendingByCategory(user.id, token),
-          getSpendingByStore(user.id, token),
-          getSpendingByMonth(user.id, token),
+          getSpendingSummary(token),
+          getSpendingByCategory(token),
+          getSpendingByStore(token),
+          getSpendingByMonth(token),
         ]);
 
       setSummary(summaryData);

@@ -6,6 +6,7 @@ import com.backend.receiptservice.scan.ReceiptScan;
 import com.backend.receiptservice.scan.ReceiptScanService;
 import com.backend.receiptservice.scan.ScanResponse;
 import com.backend.receiptservice.scan.ScanStatus;
+import com.backend.receiptservice.security.CurrentUserId;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -54,7 +55,7 @@ public class ReceiptController {
                     )
             )
             @RequestParam("file") MultipartFile file,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("The uploaded file is empty.");
@@ -85,7 +86,7 @@ public class ReceiptController {
     @GetMapping("/scans")
     public ResponseEntity<List<ScanResponse>> getScans(
             @RequestParam(name = "status", required = false) List<ScanStatus> statuses,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 receiptScanService.getScans(
@@ -103,7 +104,7 @@ public class ReceiptController {
     @GetMapping("/scans/{scanId}")
     public ResponseEntity<ScanResponse> getScan(
             @PathVariable String scanId,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 ScanResponse.from(
@@ -120,7 +121,7 @@ public class ReceiptController {
     public ResponseEntity<Receipt> submitScan(
             @PathVariable String scanId,
             @RequestBody ReceiptCreateDto dto,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         ReceiptScanService.SubmitResult result =
                 receiptScanService.submit(
@@ -137,7 +138,7 @@ public class ReceiptController {
     @PostMapping("/scans/{scanId}/retry")
     public ResponseEntity<ScanResponse> retryScan(
             @PathVariable String scanId,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
@@ -149,7 +150,7 @@ public class ReceiptController {
     @DeleteMapping("/scans/{scanId}")
     public ResponseEntity<Void> discardScan(
             @PathVariable String scanId,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         receiptScanService.discard(scanId, userId);
 
@@ -161,7 +162,7 @@ public class ReceiptController {
     @PostMapping
     public ResponseEntity<Receipt> createReceipt(
             @RequestBody ReceiptCreateDto dto,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         Receipt receipt =
                 convertToEntity(dto);
@@ -179,7 +180,7 @@ public class ReceiptController {
 
     @GetMapping
     public ResponseEntity<List<Receipt>> getReceipts(
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 receiptService.getReceiptsByUserId(userId)
@@ -199,7 +200,7 @@ public class ReceiptController {
     @GetMapping("/{id}")
     public ResponseEntity<Receipt> getReceiptById(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 receiptService.getReceiptById(
@@ -213,7 +214,7 @@ public class ReceiptController {
     public ResponseEntity<Receipt> updateReceipt(
             @PathVariable Long id,
             @RequestBody ReceiptCreateDto dto,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         Receipt updatedReceipt =
                 convertToEntity(dto);
@@ -231,7 +232,7 @@ public class ReceiptController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteReceipt(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         receiptService.deleteReceipt(
                 id,

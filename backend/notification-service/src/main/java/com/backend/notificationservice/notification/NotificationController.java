@@ -1,5 +1,6 @@
 package com.backend.notificationservice.notification;
 
+import com.backend.notificationservice.security.CurrentUserId;
 import com.backend.notificationservice.stream.NotificationStreams;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,14 +30,14 @@ public class NotificationController {
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return notificationStreams.open(userId);
     }
 
     @GetMapping
     public ResponseEntity<List<NotificationResponse>> getNotifications(
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 notificationService.getNotifications(userId)
@@ -46,7 +47,7 @@ public class NotificationController {
     @PutMapping("/{id}/read")
     public ResponseEntity<NotificationResponse> markAsRead(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 notificationService.markAsRead(id, userId)
@@ -55,7 +56,7 @@ public class NotificationController {
 
     @PutMapping("/read-all")
     public ResponseEntity<Void> markAllAsRead(
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         notificationService.markAllAsRead(userId);
 
@@ -66,7 +67,7 @@ public class NotificationController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> dismissNotification(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         notificationService.dismiss(id, userId);
 
