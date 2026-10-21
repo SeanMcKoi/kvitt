@@ -1,5 +1,3 @@
-import { useEffect, useRef } from "react";
-
 import { PERIOD_PRESETS } from "../../utils/period";
 import type { PeriodPreset } from "../../utils/period";
 
@@ -21,48 +19,24 @@ export default function PeriodPicker({
     onCustomChange,
 }: PeriodPickerProps) {
 
-    const groupRef =
-        useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        const group = groupRef.current;
-        const active = group?.querySelector<HTMLElement>('[aria-pressed="true"]');
-
-        if (group && active && group.scrollWidth > group.clientWidth) {
-            group.scrollTo({ left: active.offsetLeft - 4, behavior: "smooth" });
-        }
-    }, [preset]);
-
     return (
         <div className="flex min-w-0 flex-col gap-3 lg:items-end">
 
-            <div
-                ref={groupRef}
-                role="group"
+            <select
                 aria-label="Period"
-                className="relative flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 lg:flex-wrap"
+                value={preset}
+                onChange={(event) => onPresetChange(event.target.value as PeriodPreset)}
+                className="w-fit rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             >
-                {PERIOD_PRESETS.map((option) => {
-                    const isActive =
-                        option.value === preset;
-
-                    return (
-                        <button
-                            key={option.value}
-                            type="button"
-                            aria-pressed={isActive}
-                            onClick={() => onPresetChange(option.value)}
-                            className={`rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${
-                                isActive
-                                    ? "bg-white text-indigo-700 shadow-sm"
-                                    : "text-gray-600 hover:text-gray-900"
-                            }`}
-                        >
-                            {option.label}
-                        </button>
-                    );
-                })}
-            </div>
+                {PERIOD_PRESETS.map((option) => (
+                    <option
+                        key={option.value}
+                        value={option.value}
+                    >
+                        {option.label}
+                    </option>
+                ))}
+            </select>
 
             {preset === "custom" && (
                 <div className="flex flex-wrap items-center gap-2 text-sm">
