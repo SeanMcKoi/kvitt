@@ -1,4 +1,5 @@
 const LOCALE = "no-NO";
+export const DATE_LOCALE = "en-GB";
 
 const compactNumber = new Intl.NumberFormat(LOCALE, {
     notation: "compact",
@@ -44,7 +45,7 @@ export function formatMonth(
 
     return new Date(yearNumber, monthNumber - 1)
         .toLocaleDateString(
-            LOCALE,
+            DATE_LOCALE,
             {
                 month: "short",
                 year,
@@ -61,7 +62,7 @@ export function formatDate(
 
     return new Date(year, month - 1, day)
         .toLocaleDateString(
-            LOCALE,
+            DATE_LOCALE,
             {
                 day: "numeric",
                 month: "short",

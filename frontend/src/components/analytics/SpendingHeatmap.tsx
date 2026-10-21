@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { DailySpent, StoreSpent } from "../../services/analyticsService";
-import { formatAmount, formatDate, formatPercent } from "../../utils/format";
+import { DATE_LOCALE, formatAmount, formatDate, formatPercent } from "../../utils/format";
 import { parseIsoDate, toIsoDate } from "../../utils/period";
 import type { DateRange } from "../../utils/period";
 
@@ -219,7 +219,7 @@ export default function SpendingHeatmap({
                                                 style={{ width: CELL }}
                                             >
                                                 {label
-                                                    ? parseIsoDate(label).toLocaleDateString("no-NO", { month: "short" })
+                                                    ? parseIsoDate(label).toLocaleDateString(DATE_LOCALE, { month: "short" })
                                                     : ""}
                                             </span>
 
@@ -327,7 +327,7 @@ function DayPanel({
             <div className="flex items-start justify-between gap-4">
                 <div>
                     <p className="font-semibold text-gray-900">
-                        {parseIsoDate(details.date).toLocaleDateString("no-NO", {
+                        {parseIsoDate(details.date).toLocaleDateString(DATE_LOCALE, {
                             weekday: "long",
                             day: "numeric",
                             month: "long",

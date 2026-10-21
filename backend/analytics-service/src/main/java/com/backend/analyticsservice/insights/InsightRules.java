@@ -33,7 +33,7 @@ public final class InsightRules {
     private static final String UNCATEGORIZED = "Uncategorized";
 
     private static final Locale NORWEGIAN = Locale.forLanguageTag("nb-NO");
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMM yyyy", NORWEGIAN);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
 
     record Scored(InsightDto insight, double score) {
     }
