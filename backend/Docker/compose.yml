@@ -105,8 +105,6 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
       JWT_EXPIRATION: 3600000
-    ports:
-      - "8081:8081"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health > /dev/null || exit 1" ]
       interval: &service-health-interval 10s
@@ -150,8 +148,6 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
-    ports:
-      - "8082:8082"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
@@ -192,8 +188,6 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_FLYWAY_ENABLED: true
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
-    ports:
-      - "8083:8083"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
@@ -233,8 +227,6 @@ services:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
-    ports:
-      - "8084:8084"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
@@ -274,8 +266,6 @@ services:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
-    ports:
-      - "8085:8085"
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8085/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
