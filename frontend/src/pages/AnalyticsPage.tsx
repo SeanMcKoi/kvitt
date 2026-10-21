@@ -1,307 +1,357 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 
-import type { User } from "../types/auth";
+import { useAnalytics } from "../hooks/useAnalytics";
+import type { AnalyticsQuery } from "../hooks/useAnalytics";
+import { useMonthlyBudget } from "../hooks/useMonthlyBudget";
+import { usePriceHistory } from "../hooks/usePriceHistory";
+import { getSpendingByStore } from "../services/analyticsService";
+import type { Insight } from "../services/analyticsService";
+
+import ActiveFilters from "../components/analytics/ActiveFilters";
+import AnalyticsSkeleton from "../components/analytics/AnalyticsSkeleton";
+import CategoryBreakdown from "../components/analytics/CategoryBreakdown";
+import ForecastCard from "../components/analytics/ForecastCard";
+import InsightsFeed from "../components/analytics/InsightsFeed";
+import KpiCards from "../components/analytics/KpiCards";
+import MonthlyChart from "../components/analytics/MonthlyChart";
+import PeriodPicker from "../components/analytics/PeriodPicker";
+import PriceHistoryPanel from "../components/analytics/PriceHistoryPanel";
+import SpendingHeatmap from "../components/analytics/SpendingHeatmap";
+import StoreTable from "../components/analytics/StoreTable";
+import TopItems from "../components/analytics/TopItems";
+
+import { categoryColorMap } from "../utils/chartColors";
+import { formatDateRange } from "../utils/format";
 import {
-  getSpendingSummary,
-  getSpendingByCategory,
-  getSpendingByStore,
-  getSpendingByMonth,
-} from "../services/analyticsService";
-import type {
-  SpendingSummary,
-  CategorySpent,
-  StoreSpent,
-  MonthlySpent,
-} from "../services/analyticsService";
+    chartRange,
+    DEFAULT_PERIOD,
+    parsePreset,
+    resolvePeriod,
+    toIsoDate,
+} from "../utils/period";
+import type { PeriodPreset } from "../utils/period";
 
 interface AnalyticsPageProps {
-  user: User;
-  token: string;
+    token: string;
 }
 
-export default function AnalyticsPage({ user, token }: AnalyticsPageProps) {
-  const [summary, setSummary] = useState<SpendingSummary | null>(null);
+export default function AnalyticsPage({
+                                          token,
+                                      }: AnalyticsPageProps) {
 
-  const [categories, setCategories] = useState<CategorySpent[]>([]);
+    const [searchParams, setSearchParams] =
+        useSearchParams();
 
-  const [stores, setStores] = useState<StoreSpent[]>([]);
+    const preset =
+        parsePreset(searchParams.get("period"));
 
-  const [months, setMonths] = useState<MonthlySpent[]>([]);
+    const customFrom =
+        searchParams.get("from") ?? "";
 
-  const [isLoading, setIsLoading] = useState(true);
+    const customTo =
+        searchParams.get("to") ?? "";
 
-  const [error, setError] = useState("");
+    const category =
+        searchParams.get("category") || null;
 
-  async function loadAnalytics() {
-    try {
-      const [summaryData, categoryData, storeData, monthData] =
-        await Promise.all([
-          getSpendingSummary(token),
-          getSpendingByCategory(token),
-          getSpendingByStore(token),
-          getSpendingByMonth(token),
-        ]);
+    const store =
+        searchParams.get("store") || null;
 
-      setSummary(summaryData);
-      setCategories(categoryData);
-      setStores(storeData);
-      setMonths(monthData);
-    } catch (error) {
-      console.error("Error loading analytics:", error);
+    const today =
+        toIsoDate(new Date());
 
-      setError("Could not load your analytics.");
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadAnalytics();
-  }, [user.id, token]);
-
-  function formatAmount(value: number) {
-    return value.toLocaleString("no-NO", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  }
-
-  function formatMonth(month: string) {
-    const [year, monthNumber] = month.split("-").map(Number);
-
-    return new Date(year, monthNumber - 1).toLocaleDateString("no-NO", {
-      month: "short",
-      year: "numeric",
-    });
-  }
-
-  if (isLoading) {
-    return (
-      <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
-        <p className="text-gray-500">Loading analytics...</p>
-      </main>
+    const period = useMemo(
+        () => resolvePeriod(preset, { from: customFrom, to: customTo }),
+        [preset, customFrom, customTo]
     );
-  }
 
-  const totalSpent = summary?.totalSpent ?? 0;
+    const trendRange = useMemo(
+        () => chartRange(period.range),
+        [period]
+    );
 
-  const receiptCount = summary?.receiptCount ?? 0;
+    const query = useMemo<AnalyticsQuery>(
+        () => ({
+            filter: { ...period.range, category, store },
+            previous: period.previous ? { ...period.previous, category, store } : null,
+            chart: { ...trendRange, category, store },
+        }),
+        [period, trendRange, category, store]
+    );
 
-  const averagePerReceipt = receiptCount > 0 ? totalSpent / receiptCount : 0;
+    const {
+        data,
+        error,
+        isLoading,
+        isRefreshing,
+    } = useAnalytics(token, query);
 
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
+    const budgets =
+        useMonthlyBudget(token);
 
-  const spentThisMonth =
-    months.find((month) => month.month === currentMonthKey)?.totalSpent ?? 0;
+    const priceHistory =
+        usePriceHistory(token);
 
-  const recentMonths = months.slice(-12);
+    const categoryColors = useMemo(
+        () => categoryColorMap((data?.categories ?? []).map((entry) => entry.category)),
+        [data?.categories]
+    );
 
-  const maxMonthlySpend = Math.max(
-    0,
-    ...recentMonths.map((month) => month.totalSpent),
-  );
+    function updateParams(
+        changes: Record<string, string | null>,
+        replace = false
+    ) {
+        setSearchParams(
+            (current) => {
+                const next = new URLSearchParams(current);
 
-  const categoryTotal = categories.reduce(
-    (sum, category) => sum + category.totalSpent,
-    0,
-  );
+                for (const [key, value] of Object.entries(changes)) {
+                    if (value) {
+                        next.set(key, value);
+                    } else {
+                        next.delete(key);
+                    }
+                }
 
-  const hasData = receiptCount > 0;
+                return next;
+            },
+            { replace }
+        );
+    }
 
-  return (
-    <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900">
-          Analytics
-        </h1>
+    function handlePresetChange(
+        nextPreset: PeriodPreset
+    ) {
+        updateParams({
+            period: nextPreset === DEFAULT_PERIOD ? null : nextPreset,
+            from: nextPreset === "custom" ? period.range?.from ?? null : null,
+            to: nextPreset === "custom" ? period.range?.to ?? null : null,
+        });
+    }
 
-        <p className="mt-1 text-gray-500">See where your money goes.</p>
-      </header>
+    function handleCustomChange(
+        from: string,
+        to: string
+    ) {
+        updateParams({ from, to }, true);
+    }
 
-      {error && (
-        <p className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
-          {error}
-        </p>
-      )}
+    function showRange(
+        from: string,
+        to: string
+    ) {
+        updateParams({
+            period: "custom",
+            from,
+            to: to > today ? today : to,
+        });
+    }
 
-      <section className="grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-gray-200 p-6">
-          <p className="text-sm font-medium text-gray-500">Total spent</p>
+    function handleSelectMonth(
+        month: string
+    ) {
+        const [year, monthNumber] = month.split("-").map(Number);
+        const lastDay = toIsoDate(new Date(year, monthNumber, 0));
 
-          <p className="mt-2 text-2xl font-bold text-gray-900">
-            {formatAmount(totalSpent)} kr
-          </p>
-        </div>
+        showRange(`${month}-01`, lastDay);
+    }
 
-        <div className="rounded-2xl border border-gray-200 p-6">
-          <p className="text-sm font-medium text-gray-500">Spent this month</p>
+    function toggleParam(
+        key: "category" | "store",
+        value: string
+    ) {
+        updateParams({ [key]: searchParams.get(key) === value ? null : value });
+    }
 
-          <p className="mt-2 text-2xl font-bold text-gray-900">
-            {formatAmount(spentThisMonth)} kr
-          </p>
-        </div>
+    function handleOpenInsight(
+        insight: Insight
+    ) {
+        const { link } = insight;
 
-        <div className="rounded-2xl border border-gray-200 p-6">
-          <p className="text-sm font-medium text-gray-500">Receipts</p>
+        if (link.item) {
+            priceHistory.open(link.item);
+            return;
+        }
 
-          <p className="mt-2 text-2xl font-bold text-gray-900">
-            {receiptCount}
-          </p>
-        </div>
+        updateParams({
+            category: link.category,
+            store: link.store,
+            ...(link.from && link.to
+                ? { period: "custom", from: link.from, to: link.to }
+                : {}),
+        });
+    }
 
-        <div className="rounded-2xl border border-gray-200 p-6">
-          <p className="text-sm font-medium text-gray-500">
-            Average per receipt
-          </p>
+    function loadDayStores(
+        date: string
+    ) {
+        return getSpendingByStore(token, { from: date, to: date, category, store });
+    }
 
-          <p className="mt-2 text-2xl font-bold text-gray-900">
-            {formatAmount(averagePerReceipt)} kr
-          </p>
-        </div>
-      </section>
+    const hasData =
+        (data?.summary.receiptCount ?? 0) > 0;
 
-      {!hasData && !error && (
-        <section className="mt-8 max-w-5xl rounded-2xl bg-gray-50 p-6">
-          <p className="text-gray-500">
-            No receipts yet. Add receipts to see your spending analytics.
-          </p>
-        </section>
-      )}
+    const hasDrillDown =
+        !!category || !!store;
 
-      {hasData && (
-        <>
-          <section className="mt-8 max-w-5xl rounded-2xl bg-gray-50 p-6">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Spending by month
-            </h2>
+    const currentMonth =
+        today.slice(0, 7);
 
-            <div className="mt-6 flex h-56 items-end gap-2 sm:gap-3">
-              {recentMonths.map((month) => {
-                const height =
-                  maxMonthlySpend > 0
-                    ? (month.totalSpent / maxMonthlySpend) * 100
-                    : 0;
+    const showForecast =
+        !!data && period.range?.to === today && !hasDrillDown;
 
-                return (
-                  <div
-                    key={month.month}
-                    className="flex h-full flex-1 flex-col items-center justify-end gap-2"
-                  >
-                    <div
-                      title={`${formatAmount(month.totalSpent)} kr`}
-                      className={`w-full max-w-12 rounded-t-md transition-all ${
-                        month.month === currentMonthKey
-                          ? "bg-indigo-600"
-                          : "bg-indigo-300 hover:bg-indigo-400"
-                      }`}
-                      style={{
-                        height: `${Math.max(height, 2)}%`,
-                      }}
+    return (
+        <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
+
+            <header className="mb-6 flex max-w-5xl flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+                        Analytics
+                    </h1>
+
+                    <p className="mt-1 text-gray-500">
+                        {period.range
+                            ? `Where your money went, ${formatDateRange(period.range.from, period.range.to)}.`
+                            : "See where your money goes."}
+                    </p>
+                </div>
+
+                <PeriodPicker
+                    preset={preset}
+                    customFrom={customFrom}
+                    customTo={customTo}
+                    today={today}
+                    onPresetChange={handlePresetChange}
+                    onCustomChange={handleCustomChange}
+                />
+            </header>
+
+            <ActiveFilters
+                category={category}
+                store={store}
+                onClearCategory={() => updateParams({ category: null })}
+                onClearStore={() => updateParams({ store: null })}
+                onClearAll={() => updateParams({ category: null, store: null })}
+            />
+
+            {error && (
+                <p className="mb-6 max-w-5xl rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+                    {error}
+                </p>
+            )}
+
+            {isLoading && (
+                <AnalyticsSkeleton />
+            )}
+
+            {data && (
+                <div
+                    aria-busy={isRefreshing}
+                    className={`transition-opacity duration-200 ${
+                        isRefreshing ? "opacity-60" : "opacity-100"
+                    }`}
+                >
+                    <InsightsFeed
+                        insights={data.insights}
+                        onOpen={handleOpenInsight}
                     />
 
-                    <span className="text-xs whitespace-nowrap text-gray-500">
-                      {formatMonth(month.month)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                    <KpiCards
+                        summary={data.summary}
+                        previousSummary={data.previousSummary}
+                        previousRange={period.previous}
+                    />
 
-          <section className="mt-8 grid max-w-5xl gap-4 lg:grid-cols-2">
-            <div className="rounded-2xl border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Spending by category
-              </h2>
+                    {showForecast && (
+                        <ForecastCard
+                            spentSoFar={data.months.find((month) => month.month === currentMonth)?.totalSpent ?? 0}
+                            budget={budgets.get(currentMonth) ?? null}
+                            today={today}
+                        />
+                    )}
 
-              {categories.length === 0 ? (
-                <p className="mt-4 text-sm text-gray-500">
-                  No category data yet.
-                </p>
-              ) : (
-                <ul className="mt-4 space-y-4">
-                  {categories.map((category) => {
-                    const share =
-                      categoryTotal > 0
-                        ? (category.totalSpent / categoryTotal) * 100
-                        : 0;
+                    {!hasData && (
+                        <section className="mt-8 max-w-5xl rounded-2xl bg-gray-50 p-6">
+                            {hasDrillDown || period.range ? (
+                                <div className="flex flex-wrap items-center justify-between gap-4">
+                                    <p className="text-gray-500">
+                                        {hasDrillDown
+                                            ? "No receipts match these filters in this period."
+                                            : "No receipts in this period."}
+                                    </p>
 
-                    return (
-                      <li key={category.category}>
-                        <div className="flex items-baseline justify-between gap-4 text-sm">
-                          <span className="font-medium text-gray-700">
-                            {category.category}
-                          </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => hasDrillDown
+                                            ? updateParams({ category: null, store: null })
+                                            : handlePresetChange("all")}
+                                        className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 shadow-sm hover:bg-indigo-50"
+                                    >
+                                        {hasDrillDown ? "Clear filters" : "Show all time"}
+                                    </button>
+                                </div>
+                            ) : (
+                                <p className="text-gray-500">
+                                    No receipts yet. Add receipts to see your spending analytics.
+                                </p>
+                            )}
+                        </section>
+                    )}
 
-                          <span className="text-gray-900">
-                            {formatAmount(category.totalSpent)} kr
-                          </span>
-                        </div>
+                    {hasData && (
+                        <>
+                            <MonthlyChart
+                                months={data.months}
+                                monthCategories={data.monthCategories}
+                                categoryColors={categoryColors}
+                                budgets={hasDrillDown ? new Map() : budgets}
+                                range={trendRange}
+                                highlight={period.range}
+                                currentMonth={currentMonth}
+                                onSelectMonth={handleSelectMonth}
+                            />
 
-                        <div className="mt-1.5 h-2 rounded-full bg-gray-100">
-                          <div
-                            className="h-2 rounded-full bg-indigo-500"
-                            style={{
-                              width: `${share}%`,
-                            }}
-                          />
-                        </div>
+                            <section className="mt-8 grid max-w-5xl gap-4 lg:grid-cols-2">
+                                <CategoryBreakdown
+                                    categories={data.categories}
+                                    categoryColors={categoryColors}
+                                    selected={category}
+                                    onSelect={(value) => toggleParam("category", value)}
+                                />
 
-                        <p className="mt-1 text-xs text-gray-500">
-                          {share.toFixed(1)} % · {category.itemCount} items
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+                                <StoreTable
+                                    stores={data.stores}
+                                    selected={store}
+                                    onSelect={(value) => toggleParam("store", value)}
+                                />
+                            </section>
 
-            <div className="rounded-2xl border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Top stores
-              </h2>
+                            <TopItems
+                                bySpend={data.topItemsBySpend}
+                                byCount={data.topItemsByCount}
+                                onOpenItem={priceHistory.open}
+                            />
 
-              {stores.length === 0 ? (
-                <p className="mt-4 text-sm text-gray-500">No store data yet.</p>
-              ) : (
-                <table className="mt-4 w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-200 text-left text-gray-500">
-                      <th className="pb-2 font-medium">Store</th>
+                            <SpendingHeatmap
+                                days={data.days}
+                                range={period.range}
+                                today={today}
+                                loadDayStores={loadDayStores}
+                                onShowDay={(date) => showRange(date, date)}
+                            />
+                        </>
+                    )}
+                </div>
+            )}
 
-                      <th className="pb-2 text-right font-medium">Receipts</th>
+            {priceHistory.history && (
+                <PriceHistoryPanel
+                    history={priceHistory.history}
+                    onClose={priceHistory.close}
+                />
+            )}
 
-                      <th className="pb-2 text-right font-medium">Spent</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {stores.slice(0, 10).map((store) => (
-                      <tr
-                        key={store.storeName}
-                        className="border-b border-gray-100 last:border-0"
-                      >
-                        <td className="py-2.5 font-medium text-gray-700">
-                          {store.storeName}
-                        </td>
-
-                        <td className="py-2.5 text-right text-gray-500">
-                          {store.receiptCount}
-                        </td>
-
-                        <td className="py-2.5 text-right text-gray-900">
-                          {formatAmount(store.totalSpent)} kr
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </section>
-        </>
-      )}
-    </main>
-  );
+        </main>
+    );
 }

@@ -1,61 +1,239 @@
 const API_URL = "http://localhost:8080/api";
 
 export interface SpendingSummary {
-  receiptCount: number;
-  totalSpent: number;
+    receiptCount: number;
+    totalSpent: number;
+    itemCount: number;
 }
 
 export interface CategorySpent {
-  category: string;
-  totalSpent: number;
-  itemCount: number;
+    category: string;
+    totalSpent: number;
+    itemCount: number;
 }
 
 export interface StoreSpent {
-  storeName: string;
-  totalSpent: number;
-  receiptCount: number;
+    storeName: string;
+    totalSpent: number;
+    receiptCount: number;
+    lastVisit: string | null;
 }
 
 export interface MonthlySpent {
-  month: string;
-  totalSpent: number;
+    month: string;
+    totalSpent: number;
 }
 
-async function getAnalytics<T>(path: string, token: string): Promise<T> {
-  const response = await fetch(`${API_URL}/analytics${path}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
+export interface MonthlyCategorySpent {
+    month: string;
+    category: string;
+    totalSpent: number;
+}
 
-  if (!response.ok) {
-    throw new Error(`Failed to fetch analytics: ${response.status}`);
-  }
+export interface DailySpent {
+    date: string;
+    totalSpent: number;
+    receiptCount: number;
+}
 
-  return response.json();
+export interface TopItem {
+    name: string;
+    totalSpent: number;
+    purchaseCount: number;
+    totalQuantity: number;
+    averageUnitPrice: number | null;
+    lastUnitPrice: number | null;
+    lastPurchased: string | null;
+}
+
+export type ItemSort = "spend" | "count";
+
+export interface PricePoint {
+    date: string;
+    storeName: string | null;
+    unitPrice: number;
+}
+
+export interface InsightLink {
+    category: string | null;
+    store: string | null;
+    item: string | null;
+    from: string | null;
+    to: string | null;
+}
+
+export interface Insight {
+    type: "category-change" | "price-increase" | "new-store" | "uncategorized" | "largest-receipt";
+    tone: "positive" | "negative" | "neutral";
+    title: string;
+    detail: string;
+    link: InsightLink;
+}
+
+export interface AnalyticsFilter {
+    from?: string | null;
+    to?: string | null;
+    category?: string | null;
+    store?: string | null;
+}
+
+function toQueryString(
+    values: object
+) {
+    const params = new URLSearchParams();
+
+    for (const [key, value] of Object.entries(values)) {
+        if (value !== null && value !== undefined && value !== "") {
+            params.set(key, String(value));
+        }
+    }
+
+    const query = params.toString();
+
+    return query ? `?${query}` : "";
+}
+
+async function getAnalytics<T>(
+    path: string,
+    token: string,
+    params: object,
+    signal?: AbortSignal
+): Promise<T> {
+
+    const response = await fetch(
+        `${API_URL}/analytics${path}${toQueryString(params)}`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+            signal,
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            `Failed to fetch analytics: ${response.status}`
+        );
+    }
+
+    return response.json();
 }
 
 export function getSpendingSummary(
-  token: string,
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
 ): Promise<SpendingSummary> {
-  return getAnalytics(`/me/summary`, token);
+    return getAnalytics(
+        `/me/summary`,
+        token,
+        filter,
+        signal
+    );
 }
 
 export function getSpendingByCategory(
-  token: string,
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
 ): Promise<CategorySpent[]> {
-  return getAnalytics(`/me/by-category`, token);
+    return getAnalytics(
+        `/me/by-category`,
+        token,
+        filter,
+        signal
+    );
 }
 
 export function getSpendingByStore(
-  token: string,
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
 ): Promise<StoreSpent[]> {
-  return getAnalytics(`/me/by-store`, token);
+    return getAnalytics(
+        `/me/by-store`,
+        token,
+        filter,
+        signal
+    );
 }
 
 export function getSpendingByMonth(
-  token: string,
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
 ): Promise<MonthlySpent[]> {
-  return getAnalytics(`/me/by-month`, token);
+    return getAnalytics(
+        `/me/by-month`,
+        token,
+        filter,
+        signal
+    );
+}
+
+export function getSpendingByMonthAndCategory(
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
+): Promise<MonthlyCategorySpent[]> {
+    return getAnalytics(
+        `/me/by-month-category`,
+        token,
+        filter,
+        signal
+    );
+}
+
+export function getSpendingByDay(
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
+): Promise<DailySpent[]> {
+    return getAnalytics(
+        `/me/by-day`,
+        token,
+        filter,
+        signal
+    );
+}
+
+export function getTopItems(
+    token: string,
+    filter: AnalyticsFilter = {},
+    sort: ItemSort = "spend",
+    limit = 10,
+    signal?: AbortSignal
+): Promise<TopItem[]> {
+    return getAnalytics(
+        `/me/items/top`,
+        token,
+        { ...filter, sort, limit },
+        signal
+    );
+}
+
+export function getPriceHistory(
+    token: string,
+    itemName: string,
+    signal?: AbortSignal
+): Promise<PricePoint[]> {
+    return getAnalytics(
+        `/me/items/price-history`,
+        token,
+        { name: itemName },
+        signal
+    );
+}
+
+export function getInsights(
+    token: string,
+    filter: AnalyticsFilter = {},
+    signal?: AbortSignal
+): Promise<Insight[]> {
+    return getAnalytics(
+        `/me/insights`,
+        token,
+        { from: filter.from, to: filter.to },
+        signal
+    );
 }

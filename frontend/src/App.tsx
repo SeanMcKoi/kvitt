@@ -106,7 +106,7 @@ export default function App() {
               path="/analytics"
               element={
                 user && token ? (
-                  <AnalyticsPage user={user} token={token} />
+                  <AnalyticsPage token={token} />
                 ) : null
               }
             />
