@@ -159,12 +159,14 @@ export function useNotifications(
   // Live updates: the server sends "changed" whenever this user's
   // notifications change (in any tab), and the list is reloaded at once.
   useEffect(() => {
-    let cancelled = false;
     let retryTimer: number | undefined;
     let retryDelay = STREAM_RETRY_MIN_MS;
-    const controller = new AbortController();
+    let controller: AbortController | null = null;
 
     async function connect() {
+      const current = new AbortController();
+      controller = current;
+
       try {
         await listenToNotificationStream(
           token,
@@ -177,10 +179,10 @@ export function useNotifications(
 
             scheduleRef.current(0);
           },
-          controller.signal,
+          current.signal,
         );
       } catch (error) {
-        if (cancelled) {
+        if (current.signal.aborted) {
           return;
         }
 
@@ -190,24 +192,47 @@ export function useNotifications(
         );
       }
 
+      if (current.signal.aborted) {
+        return;
+      }
+
+      controller = null;
       streamConnectedRef.current = false;
 
-      if (!cancelled) {
-        // Poll at the faster rate until the stream is back
-        scheduleRef.current(0);
+      // Poll at the faster rate until the stream is back
+      scheduleRef.current(0);
 
-        retryTimer = window.setTimeout(connect, retryDelay);
-        retryDelay = Math.min(retryDelay * 2, STREAM_RETRY_MAX_MS);
+      retryTimer = window.setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, STREAM_RETRY_MAX_MS);
+    }
+
+    function disconnect() {
+      window.clearTimeout(retryTimer);
+      controller?.abort();
+      controller = null;
+      streamConnectedRef.current = false;
+    }
+
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        disconnect();
+        scheduleRef.current(0);
+      } else if (controller === null) {
+        window.clearTimeout(retryTimer);
+        retryDelay = STREAM_RETRY_MIN_MS;
+        connect();
       }
     }
 
-    connect();
+    if (!document.hidden) {
+      connect();
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelled = true;
-      streamConnectedRef.current = false;
-      window.clearTimeout(retryTimer);
-      controller.abort();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      disconnect();
     };
   }, [token]);
 
