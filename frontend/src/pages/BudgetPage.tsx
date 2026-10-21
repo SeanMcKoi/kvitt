@@ -21,6 +21,7 @@ interface BudgetPageProps {
 
 const FIXED_EXPENSE_CATEGORIES = [
     "Rent",
+    "Electricity",
     "Mobile",
     "Internet",
     "Insurance",
@@ -28,18 +29,9 @@ const FIXED_EXPENSE_CATEGORIES = [
     "Other",
 ];
 
-const LEGACY_CATEGORY_LABELS: Record<string, string> = {
-    Leie: "Rent",
-    Mobil: "Mobile",
-    Internett: "Internet",
-    Forsikring: "Insurance",
-    Strømming: "Streaming",
-    "StrÃ¸mming": "Streaming",
-    Annet: "Other",
-};
 
 function getCategoryLabel(category: string) {
-    return LEGACY_CATEGORY_LABELS[category] ?? category;
+    return FIXED_EXPENSE_CATEGORIES[category] ?? category;
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
