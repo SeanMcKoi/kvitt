@@ -77,7 +77,8 @@ export default function CategoryBreakdown({
                                         `${formatAmount(Number(value))} kr (${shareOf(Number(value)).toFixed(1)} %)`,
                                         formatCategory(String(name)),
                                     ]}
-                                    contentStyle={{ borderRadius: 12, borderColor: "#e5e7eb", fontSize: 13 }}
+                                    contentStyle={{ borderRadius: 12, borderColor: "#e5e7eb", backgroundColor: "#ffffff", fontSize: 13 }}
+                                    wrapperStyle={{ zIndex: 10 }}
                                 />
                             </PieChart>
                         </ResponsiveContainer>
