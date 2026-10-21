@@ -28,6 +28,10 @@ public class GatewayConfig {
                         .path("/api/budget/**")
                         .uri("lb://budget-service"))
 
+                .route("notification-service", route -> route
+                        .path("/api/notifications/**")
+                        .uri("lb://notification-service"))
+
                 .build();
     }
 }

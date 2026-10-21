@@ -32,3 +32,9 @@ build/
 ### VS Code ###
 .vscode/
 backend/.env
+
+### macOS ###
+.DS_Store
+
+### Personal notes ###
+.REFLECTION-*.md

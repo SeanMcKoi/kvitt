@@ -1,9 +1,12 @@
 package com.backend.receiptservice.receipt;
 
-import com.backend.receiptservice.ocr.OcrService;
-import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.ocr.parser.Merchants;
 import com.backend.receiptservice.receipt.dto.ReceiptCreateDto;
+import com.backend.receiptservice.scan.ReceiptScan;
+import com.backend.receiptservice.scan.ReceiptScanService;
+import com.backend.receiptservice.scan.ScanResponse;
+import com.backend.receiptservice.scan.ScanStatus;
+import com.backend.receiptservice.security.CurrentUserId;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,7 +16,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
@@ -26,16 +31,20 @@ import java.util.stream.Collectors;
 public class ReceiptController {
 
     private final ReceiptService receiptService;
-    private final OcrService ocrService;
+    private final ReceiptScanService receiptScanService;
 
+    /**
+     * Stores a receipt image and scans it in the background. Returns at once; when the scan
+     * finishes, notification-service tells the user the receipt is ready to verify.
+     */
     @PostMapping(
-            value = "/ocr",
+            value = "/scan",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseEntity<Receipt> uploadReceiptOcr(
+    public ResponseEntity<ScanResponse> scanReceipt(
             @Parameter(
-                    description = "Last opp kvitteringsbilde som skal skannes via Tesseract OCR",
+                    description = "Last opp kvitteringsbilde som skal skannes i bakgrunnen",
                     required = true,
                     content = @Content(
                             mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -46,55 +55,114 @@ public class ReceiptController {
                     )
             )
             @RequestParam("file") MultipartFile file,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
-        try {
-            OcrResponse ocrData =
-                    ocrService.extractText(file);
-
-            Receipt receipt = new Receipt();
-
-            receipt.setStoreName(
-                    ocrData.merchant() != null
-                            ? ocrData.merchant()
-                            : "Ukjent Butikk"
-            );
-
-            receipt.setLocation(
-                    ocrData.location()
-            );
-
-            receipt.setReceiptDate(
-                    ocrData.receiptDate()
-            );
-
-            receipt.setTotalAmount(
-                    ocrData.total()
-            );
-
-            if (ocrData.items() != null) {
-                receipt.setItems(
-                        ocrData.items()
-                );
-            }
-
-            receipt.setUserId(userId);
-
-            return ResponseEntity
-                    .status(HttpStatus.OK)
-                    .body(receipt);
-
-        } catch (Exception e) {
-            return ResponseEntity
-                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .build();
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("The uploaded file is empty.");
         }
+
+        // The frontend converts HEIC to JPEG before uploading, so only images get this far
+        if (file.getContentType() == null || !file.getContentType().startsWith("image/")) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "Only image files can be scanned."
+            );
+        }
+
+        try {
+            ReceiptScan scan =
+                    receiptScanService.submitScan(file, userId);
+
+            return ResponseEntity
+                    .status(HttpStatus.ACCEPTED)
+                    .body(ScanResponse.from(scan));
+
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Could not read the uploaded file.");
+        }
+    }
+
+    /** The user's scans, by default those still in progress or waiting for review. */
+    @GetMapping("/scans")
+    public ResponseEntity<List<ScanResponse>> getScans(
+            @RequestParam(name = "status", required = false) List<ScanStatus> statuses,
+            @CurrentUserId Long userId
+    ) {
+        return ResponseEntity.ok(
+                receiptScanService.getScans(
+                                userId,
+                                statuses == null || statuses.isEmpty()
+                                        ? ScanStatus.OPEN
+                                        : statuses
+                        )
+                        .stream()
+                        .map(ScanResponse::from)
+                        .toList()
+        );
+    }
+
+    @GetMapping("/scans/{scanId}")
+    public ResponseEntity<ScanResponse> getScan(
+            @PathVariable String scanId,
+            @CurrentUserId Long userId
+    ) {
+        return ResponseEntity.ok(
+                ScanResponse.from(
+                        receiptScanService.getScan(scanId, userId)
+                )
+        );
+    }
+
+    /**
+     * Saves the verified draft as a receipt. Submitting the same scan again returns the
+     * receipt created the first time (200) instead of creating a duplicate.
+     */
+    @PostMapping("/scans/{scanId}/submit")
+    public ResponseEntity<Receipt> submitScan(
+            @PathVariable String scanId,
+            @RequestBody ReceiptCreateDto dto,
+            @CurrentUserId Long userId
+    ) {
+        ReceiptScanService.SubmitResult result =
+                receiptScanService.submit(
+                        scanId,
+                        userId,
+                        convertToEntity(dto)
+                );
+
+        return ResponseEntity
+                .status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(result.receipt());
+    }
+
+    @PostMapping("/scans/{scanId}/retry")
+    public ResponseEntity<ScanResponse> retryScan(
+            @PathVariable String scanId,
+            @CurrentUserId Long userId
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.ACCEPTED)
+                .body(ScanResponse.from(
+                        receiptScanService.retry(scanId, userId)
+                ));
+    }
+
+    @DeleteMapping("/scans/{scanId}")
+    public ResponseEntity<Void> discardScan(
+            @PathVariable String scanId,
+            @CurrentUserId Long userId
+    ) {
+        receiptScanService.discard(scanId, userId);
+
+        return ResponseEntity
+                .noContent()
+                .build();
     }
 
     @PostMapping
     public ResponseEntity<Receipt> createReceipt(
             @RequestBody ReceiptCreateDto dto,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         Receipt receipt =
                 convertToEntity(dto);
@@ -112,7 +180,7 @@ public class ReceiptController {
 
     @GetMapping
     public ResponseEntity<List<Receipt>> getReceipts(
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 receiptService.getReceiptsByUserId(userId)
@@ -132,7 +200,7 @@ public class ReceiptController {
     @GetMapping("/{id}")
     public ResponseEntity<Receipt> getReceiptById(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 receiptService.getReceiptById(
@@ -146,7 +214,7 @@ public class ReceiptController {
     public ResponseEntity<Receipt> updateReceipt(
             @PathVariable Long id,
             @RequestBody ReceiptCreateDto dto,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         Receipt updatedReceipt =
                 convertToEntity(dto);
@@ -164,7 +232,7 @@ public class ReceiptController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteReceipt(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId
+            @CurrentUserId Long userId
     ) {
         receiptService.deleteReceipt(
                 id,

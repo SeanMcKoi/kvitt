@@ -1,5 +1,6 @@
 package com.backend.budgetservice.budget;
 
+import com.backend.budgetservice.security.CurrentUserId;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,9 +17,9 @@ public class BudgetController {
         this.budgetService = budgetService;
     }
 
-    @GetMapping("/{userId}")
+    @GetMapping("/me")
     public ResponseEntity<BudgetResponse> getBudget(
-            @PathVariable Long userId
+            @CurrentUserId Long userId
     ) {
         return budgetService.getBudget(userId)
                 .map(budget -> ResponseEntity.ok(
@@ -31,18 +32,18 @@ public class BudgetController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @GetMapping("/{userId}/summary")
+    @GetMapping("/me/summary")
     public ResponseEntity<BudgetSummary> getBudgetSummary(
-            @PathVariable Long userId
+            @CurrentUserId Long userId
     ) {
-        return ResponseEntity.ok(
-                budgetService.getBudgetSummary(userId)
-        );
+        return budgetService.getBudgetSummary(userId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @PostMapping("/{userId}")
+    @PostMapping("/me")
     public ResponseEntity<BudgetResponse> createOrUpdateBudget(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @RequestBody BudgetRequest request
     ) {
         Budget budget = budgetService.createOrUpdateBudget(
@@ -59,18 +60,18 @@ public class BudgetController {
         );
     }
 
-    @GetMapping("/{userId}/fixed-expenses")
+    @GetMapping("/me/fixed-expenses")
     public ResponseEntity<List<FixedExpense>> getFixedExpenses(
-            @PathVariable Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 budgetService.getFixedExpenses(userId)
         );
     }
 
-    @PostMapping("/{userId}/fixed-expenses")
+    @PostMapping("/me/fixed-expenses")
     public ResponseEntity<FixedExpense> addFixedExpense(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @RequestBody FixedExpenseRequest request
     ) {
         FixedExpense fixedExpense =
@@ -83,9 +84,9 @@ public class BudgetController {
         return ResponseEntity.ok(fixedExpense);
     }
 
-    @DeleteMapping("/{userId}/fixed-expenses/{expenseId}")
+    @DeleteMapping("/me/fixed-expenses/{expenseId}")
     public ResponseEntity<Void> deleteFixedExpense(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @PathVariable Long expenseId
     ) {
         budgetService.deleteFixedExpense(userId, expenseId);
@@ -93,18 +94,18 @@ public class BudgetController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/{userId}/history")
+    @GetMapping("/me/history")
     public ResponseEntity<List<BudgetHistory>> getBudgetHistory(
-            @PathVariable Long userId
+            @CurrentUserId Long userId
     ) {
         return ResponseEntity.ok(
                 budgetService.getBudgetHistory(userId)
         );
     }
 
-    @GetMapping("/{userId}/history/{year}/{month}")
+    @GetMapping("/me/history/{year}/{month}")
     public ResponseEntity<BudgetHistory> getBudgetHistoryForMonth(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @PathVariable int year,
             @PathVariable int month
     ) {

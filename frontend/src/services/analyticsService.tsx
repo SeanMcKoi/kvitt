@@ -120,13 +120,12 @@ async function getAnalytics<T>(
 }
 
 export function getSpendingSummary(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     signal?: AbortSignal
 ): Promise<SpendingSummary> {
     return getAnalytics(
-        `/user/${userId}/summary`,
+        `/me/summary`,
         token,
         filter,
         signal
@@ -134,13 +133,12 @@ export function getSpendingSummary(
 }
 
 export function getSpendingByCategory(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     signal?: AbortSignal
 ): Promise<CategorySpent[]> {
     return getAnalytics(
-        `/user/${userId}/by-category`,
+        `/me/by-category`,
         token,
         filter,
         signal
@@ -148,13 +146,12 @@ export function getSpendingByCategory(
 }
 
 export function getSpendingByStore(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     signal?: AbortSignal
 ): Promise<StoreSpent[]> {
     return getAnalytics(
-        `/user/${userId}/by-store`,
+        `/me/by-store`,
         token,
         filter,
         signal
@@ -162,13 +159,12 @@ export function getSpendingByStore(
 }
 
 export function getSpendingByMonth(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     signal?: AbortSignal
 ): Promise<MonthlySpent[]> {
     return getAnalytics(
-        `/user/${userId}/by-month`,
+        `/me/by-month`,
         token,
         filter,
         signal
@@ -176,13 +172,12 @@ export function getSpendingByMonth(
 }
 
 export function getSpendingByMonthAndCategory(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     signal?: AbortSignal
 ): Promise<MonthlyCategorySpent[]> {
     return getAnalytics(
-        `/user/${userId}/by-month-category`,
+        `/me/by-month-category`,
         token,
         filter,
         signal
@@ -190,13 +185,12 @@ export function getSpendingByMonthAndCategory(
 }
 
 export function getSpendingByDay(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     signal?: AbortSignal
 ): Promise<DailySpent[]> {
     return getAnalytics(
-        `/user/${userId}/by-day`,
+        `/me/by-day`,
         token,
         filter,
         signal
@@ -204,7 +198,6 @@ export function getSpendingByDay(
 }
 
 export function getTopItems(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     sort: ItemSort = "spend",
@@ -212,7 +205,7 @@ export function getTopItems(
     signal?: AbortSignal
 ): Promise<TopItem[]> {
     return getAnalytics(
-        `/user/${userId}/items/top`,
+        `/me/items/top`,
         token,
         { ...filter, sort, limit },
         signal
@@ -220,13 +213,12 @@ export function getTopItems(
 }
 
 export function getPriceHistory(
-    userId: number,
     token: string,
     itemName: string,
     signal?: AbortSignal
 ): Promise<PricePoint[]> {
     return getAnalytics(
-        `/user/${userId}/items/price-history`,
+        `/me/items/price-history`,
         token,
         { name: itemName },
         signal
@@ -234,13 +226,12 @@ export function getPriceHistory(
 }
 
 export function getInsights(
-    userId: number,
     token: string,
     filter: AnalyticsFilter = {},
     signal?: AbortSignal
 ): Promise<Insight[]> {
     return getAnalytics(
-        `/user/${userId}/insights`,
+        `/me/insights`,
         token,
         { from: filter.from, to: filter.to },
         signal

@@ -8,11 +8,11 @@ import com.backend.analyticsservice.analysis.dto.PricePointDto;
 import com.backend.analyticsservice.analysis.dto.SpendingSummaryDto;
 import com.backend.analyticsservice.analysis.dto.StoreSpendDto;
 import com.backend.analyticsservice.analysis.dto.TopItemDto;
+import com.backend.analyticsservice.security.CurrentUserId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,9 +26,9 @@ public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
 
-    @GetMapping("/user/{userId}/summary")
+    @GetMapping("/me/summary")
     public ResponseEntity<SpendingSummaryDto> getSummary(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
@@ -36,9 +36,9 @@ public class AnalyticsController {
         );
     }
 
-    @GetMapping("/user/{userId}/by-category")
+    @GetMapping("/me/by-category")
     public ResponseEntity<List<CategorySpendDto>> getSpendingByCategory(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
@@ -46,9 +46,9 @@ public class AnalyticsController {
         );
     }
 
-    @GetMapping("/user/{userId}/by-store")
+    @GetMapping("/me/by-store")
     public ResponseEntity<List<StoreSpendDto>> getSpendingByStore(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
@@ -56,9 +56,9 @@ public class AnalyticsController {
         );
     }
 
-    @GetMapping("/user/{userId}/by-month")
+    @GetMapping("/me/by-month")
     public ResponseEntity<List<MonthlySpendDto>> getSpendingByMonth(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
@@ -66,9 +66,9 @@ public class AnalyticsController {
         );
     }
 
-    @GetMapping("/user/{userId}/by-month-category")
+    @GetMapping("/me/by-month-category")
     public ResponseEntity<List<MonthlyCategorySpendDto>> getSpendingByMonthAndCategory(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
@@ -76,9 +76,9 @@ public class AnalyticsController {
         );
     }
 
-    @GetMapping("/user/{userId}/by-day")
+    @GetMapping("/me/by-day")
     public ResponseEntity<List<DailySpendDto>> getSpendingByDay(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @ModelAttribute AnalyticsFilter filter
     ) {
         return ResponseEntity.ok(
@@ -86,9 +86,9 @@ public class AnalyticsController {
         );
     }
 
-    @GetMapping("/user/{userId}/items/top")
+    @GetMapping("/me/items/top")
     public ResponseEntity<List<TopItemDto>> getTopItems(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @ModelAttribute AnalyticsFilter filter,
             @RequestParam(defaultValue = "spend") String sort,
             @RequestParam(defaultValue = "10") int limit
@@ -98,9 +98,9 @@ public class AnalyticsController {
         );
     }
 
-    @GetMapping("/user/{userId}/items/price-history")
+    @GetMapping("/me/items/price-history")
     public ResponseEntity<List<PricePointDto>> getPriceHistory(
-            @PathVariable Long userId,
+            @CurrentUserId Long userId,
             @RequestParam String name
     ) {
         return ResponseEntity.ok(

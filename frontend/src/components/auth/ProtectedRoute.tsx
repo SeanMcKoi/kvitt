@@ -1,26 +1,22 @@
-import {
-    Navigate,
-    Outlet,
-    useLocation,
-} from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { getStoredToken } from "../../services/authService";
 
 export default function ProtectedRoute() {
-    const location = useLocation();
-    const token = getStoredToken();
+  const location = useLocation();
+  const token = getStoredToken();
 
-    if (!token) {
-        return (
-            <Navigate
-                to="/login"
-                replace
-                state={{
-                    from: location,
-                }}
-            />
-        );
-    }
+  if (!token) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          from: location,
+        }}
+      />
+    );
+  }
 
-    return <Outlet />;
+  return <Outlet />;
 }

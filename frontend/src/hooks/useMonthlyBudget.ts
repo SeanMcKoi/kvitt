@@ -4,7 +4,6 @@ import { getBudgetHistory, getBudgetSummary } from "../services/budgetService";
 import { toIsoDate } from "../utils/period";
 
 export function useMonthlyBudget(
-    userId: number,
     token: string
 ) {
     const [budgets, setBudgets] =
@@ -14,8 +13,8 @@ export function useMonthlyBudget(
         let isActive = true;
 
         Promise.all([
-            getBudgetHistory(userId, token),
-            getBudgetSummary(userId, token),
+            getBudgetHistory(token),
+            getBudgetSummary(token),
         ])
             .then(([history, current]) => {
                 if (!isActive) {
@@ -48,7 +47,7 @@ export function useMonthlyBudget(
         return () => {
             isActive = false;
         };
-    }, [userId, token]);
+    }, [token]);
 
     return budgets;
 }

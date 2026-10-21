@@ -50,7 +50,6 @@ interface LoadState {
 }
 
 export function useAnalytics(
-    userId: number,
     token: string,
     query: AnalyticsQuery
 ) {
@@ -63,18 +62,18 @@ export function useAnalytics(
         const { filter, previous, chart } = query;
 
         Promise.all([
-            getSpendingSummary(userId, token, filter, signal),
+            getSpendingSummary(token, filter, signal),
             previous
-                ? getSpendingSummary(userId, token, previous, signal)
+                ? getSpendingSummary(token, previous, signal)
                 : Promise.resolve(null),
-            getSpendingByCategory(userId, token, { ...filter, category: null }, signal),
-            getSpendingByStore(userId, token, { ...filter, store: null }, signal),
-            getSpendingByMonth(userId, token, chart, signal),
-            getSpendingByMonthAndCategory(userId, token, chart, signal),
-            getSpendingByDay(userId, token, filter, signal),
-            getTopItems(userId, token, filter, "spend", TOP_ITEMS, signal),
-            getTopItems(userId, token, filter, "count", TOP_ITEMS, signal),
-            getInsights(userId, token, filter, signal),
+            getSpendingByCategory(token, { ...filter, category: null }, signal),
+            getSpendingByStore(token, { ...filter, store: null }, signal),
+            getSpendingByMonth(token, chart, signal),
+            getSpendingByMonthAndCategory(token, chart, signal),
+            getSpendingByDay(token, filter, signal),
+            getTopItems(token, filter, "spend", TOP_ITEMS, signal),
+            getTopItems(token, filter, "count", TOP_ITEMS, signal),
+            getInsights(token, filter, signal),
         ])
             .then(([
                 summary,
@@ -123,7 +122,7 @@ export function useAnalytics(
             });
 
         return () => controller.abort();
-    }, [userId, token, query]);
+    }, [token, query]);
 
     return {
         data: state?.data ?? null,

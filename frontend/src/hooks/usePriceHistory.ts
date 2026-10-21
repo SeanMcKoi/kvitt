@@ -10,7 +10,6 @@ export interface PriceHistoryState {
 }
 
 export function usePriceHistory(
-    userId: number,
     token: string
 ) {
     const [history, setHistory] =
@@ -21,7 +20,7 @@ export function usePriceHistory(
     ) {
         setHistory({ itemName, points: null, error: false });
 
-        getPriceHistory(userId, token, itemName)
+        getPriceHistory(token, itemName)
             .then((points) => {
                 setHistory((current) =>
                     current?.itemName === itemName ? { itemName, points, error: false } : current

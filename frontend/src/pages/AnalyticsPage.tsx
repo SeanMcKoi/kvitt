@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import type { User } from "../types/auth";
 import { useAnalytics } from "../hooks/useAnalytics";
 import type { AnalyticsQuery } from "../hooks/useAnalytics";
 import { useMonthlyBudget } from "../hooks/useMonthlyBudget";
@@ -34,12 +33,10 @@ import {
 import type { PeriodPreset } from "../utils/period";
 
 interface AnalyticsPageProps {
-    user: User;
     token: string;
 }
 
 export default function AnalyticsPage({
-                                          user,
                                           token,
                                       }: AnalyticsPageProps) {
 
@@ -88,13 +85,13 @@ export default function AnalyticsPage({
         error,
         isLoading,
         isRefreshing,
-    } = useAnalytics(user.id, token, query);
+    } = useAnalytics(token, query);
 
     const budgets =
-        useMonthlyBudget(user.id, token);
+        useMonthlyBudget(token);
 
     const priceHistory =
-        usePriceHistory(user.id, token);
+        usePriceHistory(token);
 
     const categoryColors = useMemo(
         () => categoryColorMap((data?.categories ?? []).map((entry) => entry.category)),
@@ -189,7 +186,7 @@ export default function AnalyticsPage({
     function loadDayStores(
         date: string
     ) {
-        return getSpendingByStore(user.id, token, { from: date, to: date, category, store });
+        return getSpendingByStore(token, { from: date, to: date, category, store });
     }
 
     const hasData =

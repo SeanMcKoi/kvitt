@@ -1,18 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import {
-    BrowserRouter,
-    Navigate,
-    Route,
-    Routes,
-} from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import type { User } from "./types/auth";
 
 import {
-    getStoredToken,
-    getStoredUser,
-    logout,
+  getStoredToken,
+  getStoredUser,
+  getTokenExpiry,
+  logout,
 } from "./services/authService";
 
 import LoginPage from "./pages/LoginPage";
@@ -25,154 +21,123 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 import AppLayout from "./layouts/AppLayout";
 
 export default function App() {
-    const [user, setUser] = useState<User | null>(
-        getStoredUser()
-    );
+  const [user, setUser] = useState<User | null>(getStoredUser());
 
-    const [token, setToken] = useState<string | null>(
-        getStoredToken()
-    );
+  const [token, setToken] = useState<string | null>(getStoredToken());
 
-    const isAuthenticated =
-        user !== null && token !== null;
+  const isAuthenticated = user !== null && token !== null;
 
-    const handleLogin = (
-        loggedInUser: User,
-        authToken: string
-    ) => {
-        setUser(loggedInUser);
-        setToken(authToken);
-    };
+  const handleLogin = (loggedInUser: User, authToken: string) => {
+    setUser(loggedInUser);
+    setToken(authToken);
+  };
 
-    const handleLogout = () => {
-        setUser(null);
-        setToken(null);
-        logout();
-    };
+  const handleLogout = () => {
+    setUser(null);
+    setToken(null);
+    logout();
+  };
 
-    return (
-        <BrowserRouter>
-            <Routes>
+  useEffect(() => {
+    const expiry = token ? getTokenExpiry(token) : null;
 
-                {/* Public route */}
+    if (expiry === null) {
+      return;
+    }
 
-                <Route
-                    path="/login"
-                    element={
-                        isAuthenticated ? (
-                            <Navigate
-                                to="/dashboard"
-                                replace
-                            />
-                        ) : (
-                            <LoginPage
-                                onLogin={handleLogin}
-                            />
-                        )
-                    }
-                />
+    const timer = setTimeout(() => {
+      setUser(null);
+      setToken(null);
+      logout();
+    }, Math.max(expiry - Date.now(), 0));
 
-                {/* Protected routes */}
+    return () => clearTimeout(timer);
+  }, [token]);
 
-                <Route element={<ProtectedRoute />}>
-                    <Route
-                        element={
-                            user ? (
-                                <AppLayout
-                                    user={user}
-                                    onLogout={
-                                        handleLogout
-                                    }
-                                />
-                            ) : null
-                        }
-                    >
-                        <Route
-                            path="/dashboard"
-                            element={
-                                user && token ? (
-                                    <DashboardPage
-                                        user={user}
-                                        token={token}
-                                        onLogout={
-                                            handleLogout
-                                        }
-                                    />
-                                ) : null
-                            }
-                        />
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public route */}
 
-                        <Route
-                            path="/receipts"
-                            element={
-                                user && token ? (
-                                    <ReceiptsPage
-                                        user={user}
-                                        token={token}
-                                    />
-                                ) : null
-                            }
-                        />
+        <Route
+          path="/login"
+          element={
+            isAuthenticated ? (
+              <Navigate to="/dashboard" replace />
+            ) : (
+              <LoginPage onLogin={handleLogin} />
+            )
+          }
+        />
 
-                        <Route
-                            path="/analytics"
-                            element={
-                                user && token ? (
-                                    <AnalyticsPage
-                                        user={user}
-                                        token={token}
-                                    />
-                                ) : null
-                            }
-                        />
+        {/* Protected routes */}
 
-                        <Route
-                            path="/budget"
-                            element={
-                                user && token ? (
-                                    <BudgetPage
-                                        user={user}
-                                        token={token}
-                                    />
-                                ) : null
-                            }
-                        />
-                    </Route>
-                </Route>
+        <Route element={<ProtectedRoute />}>
+          <Route
+            element={
+              user && token ? (
+                <AppLayout user={user} token={token} onLogout={handleLogout} />
+              ) : null
+            }
+          >
+            <Route
+              path="/dashboard"
+              element={
+                user && token ? (
+                  <DashboardPage
+                    user={user}
+                    token={token}
+                    onLogout={handleLogout}
+                  />
+                ) : null
+              }
+            />
 
-                {/* Root */}
+            <Route
+              path="/receipts"
+              element={
+                user && token ? (
+                  <ReceiptsPage user={user} token={token} />
+                ) : null
+              }
+            />
 
-                <Route
-                    path="/"
-                    element={
-                        <Navigate
-                            to={
-                                isAuthenticated
-                                    ? "/dashboard"
-                                    : "/login"
-                            }
-                            replace
-                        />
-                    }
-                />
+            <Route
+              path="/analytics"
+              element={
+                user && token ? (
+                  <AnalyticsPage token={token} />
+                ) : null
+              }
+            />
 
-                {/* Unknown routes */}
+            <Route
+              path="/budget"
+              element={
+                user && token ? <BudgetPage user={user} token={token} /> : null
+              }
+            />
+          </Route>
+        </Route>
 
-                <Route
-                    path="*"
-                    element={
-                        <Navigate
-                            to={
-                                isAuthenticated
-                                    ? "/dashboard"
-                                    : "/login"
-                            }
-                            replace
-                        />
-                    }
-                />
+        {/* Root */}
 
-            </Routes>
-        </BrowserRouter>
-    );
+        <Route
+          path="/"
+          element={
+            <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />
+          }
+        />
+
+        {/* Unknown routes */}
+
+        <Route
+          path="*"
+          element={
+            <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
 }
