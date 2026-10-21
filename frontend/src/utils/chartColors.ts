@@ -5,6 +5,8 @@ export const CATEGORY_COLORS = [
     "#eda100",
     "#e87ba4",
     "#008300",
+    "#6250d6",
+    "#e34948",
 ];
 
 export const OTHER_COLOR = "#d6d3d1";
