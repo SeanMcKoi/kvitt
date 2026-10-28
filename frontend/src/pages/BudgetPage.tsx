@@ -9,9 +9,20 @@ import {
     addFixedExpense,
     deleteFixedExpense,
     getBudgetHistory,
+    getSubBudgets,
+    createSubBudget,
+    updateSubBudget,
+    deleteSubBudget,
+    getMerchantMappings,
+    getSubBudgetUsage,
+    saveMerchantMapping,
+    deleteMerchantMapping,
     type FixedExpense,
     type BudgetHistory,
+    type SubBudget,
+    type MerchantBudgetMapping,
 } from "../services/budgetService";
+
 
 interface BudgetPageProps {
     user: User;
@@ -26,12 +37,13 @@ const FIXED_EXPENSE_CATEGORIES = [
     "Internet",
     "Insurance",
     "Streaming",
+    "Hobby Membership",
     "Other",
 ];
 
 
 function getCategoryLabel(category: string) {
-    return FIXED_EXPENSE_CATEGORIES[category] ?? category;
+    return category;
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -83,6 +95,23 @@ export default function BudgetPage({
     const [selectedHistory, setSelectedHistory] =
         useState<BudgetHistory | null>(null);
 
+
+    const [subBudgets, setSubBudgets] = useState<SubBudget[]>([]);
+    const [merchantMappings, setMerchantMappings] =
+        useState<MerchantBudgetMapping[]>([]);
+    const [subBudgetUsage, setSubBudgetUsage] =
+        useState<Record<string, number>>({});
+
+    const [subBudgetName, setSubBudgetName] = useState("");
+    const [subBudgetAmount, setSubBudgetAmount] = useState("");
+    const [editingSubBudgetId, setEditingSubBudgetId] =
+        useState<number | null>(null);
+    const [selectedStore, setSelectedStore] = useState("");
+    const [selectedSubBudgetId, setSelectedSubBudgetId] = useState("");
+    const [isSavingSubBudget, setIsSavingSubBudget] = useState(false);
+    const [isSavingMapping, setIsSavingMapping] = useState(false);
+
+
     const [fixedExpenseAmount, setFixedExpenseAmount] =
         useState("");
     const [fixedExpenseCategory, setFixedExpenseCategory] =
@@ -100,6 +129,7 @@ export default function BudgetPage({
     useEffect(() => {
         let cancelled = false;
 
+
         async function loadBudget() {
             try {
                 const [
@@ -107,16 +137,24 @@ export default function BudgetPage({
                     summary,
                     expenses,
                     history,
+                    loadedSubBudgets,
+                    loadedMappings,
+                    loadedSubBudgetUsage,
                 ] = await Promise.all([
                     getBudget(user.id, token),
                     getBudgetSummary(user.id, token),
                     getFixedExpenses(user.id, token),
                     getBudgetHistory(user.id, token),
+                    getSubBudgets(user.id, token),
+                    getMerchantMappings(user.id, token),
+                    getSubBudgetUsage(user.id, token),
                 ]);
 
                 if (cancelled) {
                     return;
                 }
+
+                setSubBudgetUsage(loadedSubBudgetUsage);
 
                 if (budget) {
                     setSavedAmount(budget.amount);
@@ -139,6 +177,8 @@ export default function BudgetPage({
 
                 setFixedExpenses(expenses);
                 setBudgetHistory(history);
+                setSubBudgets(loadedSubBudgets);
+                setMerchantMappings(loadedMappings);
                 setError("");
             } catch (error) {
                 if (cancelled) {
@@ -167,17 +207,24 @@ export default function BudgetPage({
         };
     }, [user.id, token]);
 
+
     async function refreshBudget() {
         const [
             budget,
             summary,
             expenses,
             history,
+            loadedSubBudgets,
+            loadedMappings,
+            loadedSubBudgetUsage,
         ] = await Promise.all([
             getBudget(user.id, token),
             getBudgetSummary(user.id, token),
             getFixedExpenses(user.id, token),
             getBudgetHistory(user.id, token),
+            getSubBudgets(user.id, token),
+            getMerchantMappings(user.id, token),
+            getSubBudgetUsage(user.id, token),
         ]);
 
         if (budget) {
@@ -201,6 +248,86 @@ export default function BudgetPage({
 
         setFixedExpenses(expenses);
         setBudgetHistory(history);
+        setSubBudgets(loadedSubBudgets);
+        setMerchantMappings(loadedMappings);
+        setSubBudgetUsage(loadedSubBudgetUsage);
+    }
+
+
+    async function handleSaveSubBudget() {
+        const parsedAmount = Number(subBudgetAmount);
+        if (!subBudgetName.trim() || !subBudgetAmount || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+            setError("Enter a sub-budget name and a valid amount greater than zero.");
+            return;
+        }
+        try {
+            setError("");
+            setIsSavingSubBudget(true);
+            if (editingSubBudgetId !== null) {
+                await updateSubBudget(user.id, editingSubBudgetId, subBudgetName.trim(), parsedAmount, token);
+            } else {
+                await createSubBudget(user.id, subBudgetName.trim(), parsedAmount, token);
+            }
+            setSubBudgetName("");
+            setSubBudgetAmount("");
+            setEditingSubBudgetId(null);
+            await refreshBudget();
+        } catch (error) {
+            console.error("Error saving sub-budget:", error);
+            setError("Could not save the sub-budget.");
+        } finally {
+            setIsSavingSubBudget(false);
+        }
+    }
+
+    function startEditingSubBudget(subBudget: SubBudget) {
+        setEditingSubBudgetId(subBudget.id);
+        setSubBudgetName(subBudget.name);
+        setSubBudgetAmount(String(subBudget.amount));
+    }
+
+    async function handleDeleteSubBudget(subBudgetId: number) {
+        try {
+            setError("");
+            await deleteSubBudget(user.id, subBudgetId, token);
+            if (String(subBudgetId) === selectedSubBudgetId) setSelectedSubBudgetId("");
+            await refreshBudget();
+        } catch (error) {
+            console.error("Error deleting sub-budget:", error);
+            setError("Could not delete the sub-budget. Remove any store mappings linked to it first, then try again.");
+        }
+    }
+
+    async function handleSaveMapping() {
+        const parsedSubBudgetId = Number(selectedSubBudgetId);
+        if (!selectedStore.trim() || !selectedSubBudgetId || !Number.isFinite(parsedSubBudgetId)) {
+            setError("Enter a store name and choose a sub-budget.");
+            return;
+        }
+        try {
+            setError("");
+            setIsSavingMapping(true);
+            await saveMerchantMapping(user.id, selectedStore.trim(), parsedSubBudgetId, token);
+            setSelectedStore("");
+            setSelectedSubBudgetId("");
+            await refreshBudget();
+        } catch (error) {
+            console.error("Error saving store mapping:", error);
+            setError("Could not save the store mapping.");
+        } finally {
+            setIsSavingMapping(false);
+        }
+    }
+
+    async function handleDeleteMapping(storeName: string) {
+        try {
+            setError("");
+            await deleteMerchantMapping(user.id, storeName, token);
+            await refreshBudget();
+        } catch (error) {
+            console.error("Error deleting store mapping:", error);
+            setError("Could not delete the store mapping.");
+        }
     }
 
     async function handleSave() {
@@ -953,6 +1080,103 @@ export default function BudgetPage({
                     </section>
                 </>
             )}
+
+
+            <section className="mt-8 max-w-5xl rounded-2xl border border-gray-200 p-6">
+                <div className="mb-5">
+                    <h2 className="text-xl font-semibold text-gray-900">Sub-budgets</h2>
+                    <p className="mt-1 text-sm text-gray-500">Split your monthly budget into categories. Amounts are the limits you assign to each category.</p>
+                </div>
+
+                <form className="grid gap-3 sm:grid-cols-[1fr_160px_auto_auto]" onSubmit={(event) => { event.preventDefault(); void handleSaveSubBudget(); }}>
+                    <input aria-label="Sub-budget name" value={subBudgetName} onChange={(event) => setSubBudgetName(event.target.value)} placeholder="e.g. Groceries" className="min-w-0 rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                    <input aria-label="Sub-budget amount" type="number" min="0.01" step="0.01" value={subBudgetAmount} onChange={(event) => setSubBudgetAmount(event.target.value)} placeholder="Amount (kr)" className="min-w-0 rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                    <button type="submit" disabled={isSavingSubBudget} className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{isSavingSubBudget ? "Saving..." : editingSubBudgetId !== null ? "Update" : "Add category"}</button>
+                    {editingSubBudgetId !== null && <button type="button" onClick={() => { setEditingSubBudgetId(null); setSubBudgetName(""); setSubBudgetAmount(""); }} className="rounded-lg border border-gray-300 px-4 py-2 font-medium text-gray-700 hover:bg-gray-50">Cancel</button>}
+                </form>
+
+
+                <div className="mt-5 space-y-3">
+                    {subBudgets.length === 0 ? (
+                        <p className="text-sm text-gray-500">
+                            No sub-budgets yet. Add one above.
+                        </p>
+                    ) : (
+                        subBudgets.map((subBudget) => {
+                            const used =
+                                subBudgetUsage[String(subBudget.id)] ?? 0;
+                            const remaining = subBudget.amount - used;
+
+                            return (
+                                <div
+                                    key={subBudget.id}
+                                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-4"
+                                >
+                                    <div>
+                                        <p className="font-medium text-gray-900">
+                                            {subBudget.name}
+                                        </p>
+
+                                        <p className="text-sm text-gray-500">
+                                            Tildelt: {formatAmount(subBudget.amount)} kr
+                                        </p>
+
+                                        <p className="text-sm text-gray-600">
+                                            Brukt denne måneden: {formatAmount(used)} kr
+                                        </p>
+
+                                        <p className="text-sm font-medium text-gray-900">
+                                            {remaining >= 0
+                                                ? `${formatAmount(remaining)} kr igjen`
+                                                : `${formatAmount(Math.abs(remaining))} kr over budsjettet`}
+                                        </p>
+                                    </div>
+
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => startEditingSubBudget(subBudget)}
+                                            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                        >
+                                            Edit
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => void handleDeleteSubBudget(subBudget.id)}
+                                            className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+
+                {savedAmount !== null && <p className="mt-4 text-sm text-gray-500">Total assigned to sub-budgets: <span className="font-semibold text-gray-800">{formatAmount(subBudgets.reduce((sum, item) => sum + item.amount, 0))} kr</span>. Unassigned budget: <span className="font-semibold text-gray-800">{formatAmount(savedAmount - totalFixedExpenses - subBudgets.reduce((sum, item) => sum + item.amount, 0))} kr</span> (monthly budget minus fixed expenses and assigned sub-budgets).</p>}
+            </section>
+
+            <section className="mt-8 grid max-w-5xl gap-6 lg:grid-cols-2">
+                <div className="rounded-2xl border border-gray-200 p-6">
+                    <h2 className="text-xl font-semibold text-gray-900">Store-to-category mapping</h2>
+                    <p className="mt-1 text-sm text-gray-500">Choose which sub-budget purchases from a store should be associated with.</p>
+                    <form className="mt-5 space-y-3" onSubmit={(event) => { event.preventDefault(); void handleSaveMapping(); }}>
+                        <div><label htmlFor="mapping-store" className="mb-1 block text-sm font-medium text-gray-700">Store name</label><input id="mapping-store" value={selectedStore} onChange={(event) => setSelectedStore(event.target.value)} placeholder="e.g. KIWI" className="w-full rounded-lg border border-gray-300 px-4 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></div>
+                        <div><label htmlFor="mapping-sub-budget" className="mb-1 block text-sm font-medium text-gray-700">Sub-budget</label><select id="mapping-sub-budget" value={selectedSubBudgetId} onChange={(event) => setSelectedSubBudgetId(event.target.value)} className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="">Choose category</option>{subBudgets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+                        <button type="submit" disabled={isSavingMapping || subBudgets.length === 0} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{isSavingMapping ? "Saving..." : "Save store mapping"}</button>
+                    </form>
+                </div>
+                <div className="rounded-2xl border border-gray-200 p-6">
+                    <h2 className="text-xl font-semibold text-gray-900">Saved store mappings</h2>
+                    <p className="mt-1 text-sm text-gray-500">These mappings are saved for your account.</p>
+                    <div className="mt-5 space-y-3">{merchantMappings.length === 0 ? <p className="text-sm text-gray-500">No store mappings saved yet.</p> : merchantMappings.map((mapping) => {
+                        const linkedBudget = subBudgets.find((item) => item.id === mapping.subBudgetId);
+                        return <div key={mapping.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3"><div className="min-w-0"><p className="font-medium text-gray-900">{mapping.storeName}</p><p className="text-sm text-gray-500">{linkedBudget?.name ?? "Sub-budget unavailable"}</p></div><button type="button" onClick={() => void handleDeleteMapping(mapping.storeName)} className="shrink-0 text-sm font-medium text-red-600 hover:text-red-700">Delete</button></div>;
+                    })}</div>
+                </div>
+            </section>
 
             {error && (
                 <p className="mt-4 max-w-5xl text-sm text-red-600">

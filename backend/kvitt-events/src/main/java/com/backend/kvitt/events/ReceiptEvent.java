@@ -39,4 +39,4 @@ public class ReceiptEvent {
         private BigDecimal price;
         private String category;
     }
-}
+}

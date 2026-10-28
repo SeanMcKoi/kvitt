@@ -33,74 +33,92 @@ export interface BudgetHistory {
     remaining: number;
 }
 
-export async function getBudget(
-    userId: number,
-    token: string
-): Promise<Budget | null> {
-
-    const response = await fetch(
-        `${API_URL}/budget/${userId}`,
-{
-    headers: {
-        Authorization: `Bearer ${token}`,
-    },
-}
-);
-
-if (response.status === 404) {
-    return null;
+export interface SubBudget {
+    id: number;
+    userId: number;
+    name: string;
+    amount: number;
 }
 
-if (!response.ok) {
-    throw new Error(
-        "Failed to fetch budget"
-    );
+export interface MerchantBudgetMapping {
+    id: number;
+    userId: number;
+    storeName: string;
+    subBudgetId: number;
 }
 
-return response.json();
-}
-
-export async function saveBudget(
-    userId: number,
-    amount: number,
-    token: string
-): Promise<Budget> {
-
-    const response = await fetch(
-        `${API_URL}/budget/${userId}`,
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-                amount: amount,
-            }),
-        }
-    );
+async function request<T>(
+    url: string,
+    token: string,
+    options: RequestInit = {},
+): Promise<T> {
+    const response = await fetch(`${API_URL}${url}`, {
+        ...options,
+        headers: {
+            ...(options.body
+                ? { "Content-Type": "application/json" }
+                : {}),
+            Authorization: `Bearer ${token}`,
+            ...options.headers,
+        },
+    });
 
     if (!response.ok) {
         throw new Error(
-            "Failed to save budget"
+            `Request failed: ${response.status} ${response.statusText}`,
         );
+    }
+
+    if (response.status === 204) {
+        return undefined as T;
+    }
+
+    return response.json() as Promise<T>;
+}
+
+export async function getBudget(
+    userId: number,
+    token: string,
+): Promise<Budget | null> {
+    const response = await fetch(`${API_URL}/budget/${userId}`, {
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+    });
+
+    if (response.status === 404) {
+        return null;
+    }
+
+    if (!response.ok) {
+        throw new Error("Failed to fetch budget");
     }
 
     return response.json();
 }
 
+export async function saveBudget(
+    userId: number,
+    amount: number,
+    token: string,
+): Promise<Budget> {
+    return request<Budget>(`/budget/${userId}`, token, {
+        method: "POST",
+        body: JSON.stringify({ amount }),
+    });
+}
+
 export async function getBudgetSummary(
     userId: number,
-    token: string
+    token: string,
 ): Promise<BudgetSummary | null> {
-
     const response = await fetch(
         `${API_URL}/budget/${userId}/summary`,
         {
             headers: {
                 Authorization: `Bearer ${token}`,
             },
-        }
+        },
     );
 
     if (response.status === 404) {
@@ -108,9 +126,7 @@ export async function getBudgetSummary(
     }
 
     if (!response.ok) {
-        throw new Error(
-            "Failed to fetch budget summary"
-        );
+        throw new Error("Failed to fetch budget summary");
     }
 
     return response.json();
@@ -118,100 +134,151 @@ export async function getBudgetSummary(
 
 export async function getFixedExpenses(
     userId: number,
-    token: string
+    token: string,
 ): Promise<FixedExpense[]> {
-
-    const response = await fetch(
-        `${API_URL}/budget/${userId}/fixed-expenses`,
-        {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        }
+    return request<FixedExpense[]>(
+        `/budget/${userId}/fixed-expenses`,
+        token,
     );
-
-    if (!response.ok) {
-        throw new Error(
-            "Failed to fetch fixed expenses"
-        );
-    }
-
-    return response.json();
 }
 
 export async function addFixedExpense(
     userId: number,
     amount: number,
     category: string,
-    token: string
+    token: string,
 ): Promise<FixedExpense> {
-
-    const response = await fetch(
-        `${API_URL}/budget/${userId}/fixed-expenses`,
+    return request<FixedExpense>(
+        `/budget/${userId}/fixed-expenses`,
+        token,
         {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-                amount,
-                category,
-            }),
-        }
+            body: JSON.stringify({ amount, category }),
+        },
     );
-
-    if (!response.ok) {
-        throw new Error(
-            "Failed to add fixed expense"
-        );
-    }
-
-    return response.json();
 }
 
 export async function deleteFixedExpense(
     userId: number,
     expenseId: number,
-    token: string
+    token: string,
 ): Promise<void> {
-
-    const response = await fetch(
-        `${API_URL}/budget/${userId}/fixed-expenses/${expenseId}`,
-        {
-            method: "DELETE",
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        }
+    await request<void>(
+        `/budget/${userId}/fixed-expenses/${expenseId}`,
+        token,
+        { method: "DELETE" },
     );
-
-    if (!response.ok) {
-        throw new Error(
-            "Failed to delete fixed expense"
-        );
-    }
 }
 
 export async function getBudgetHistory(
     userId: number,
-    token: string
+    token: string,
 ): Promise<BudgetHistory[]> {
-
-    const response = await fetch(
-        `${API_URL}/budget/${userId}/history`,
-        {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
-        }
+    return request<BudgetHistory[]>(
+        `/budget/${userId}/history`,
+        token,
     );
+}
 
-    if (!response.ok) {
-        throw new Error(
-            "Failed to fetch budget history"
-        );
-    }
+export async function getSubBudgets(
+    userId: number,
+    token: string,
+): Promise<SubBudget[]> {
+    return request<SubBudget[]>(
+        `/budget/${userId}/sub-budgets`,
+        token,
+    );
+}
 
-    return response.json();
+export async function getSubBudgetUsage(
+    userId: number,
+    token: string,
+): Promise<Record<string, number>> {
+    return request<Record<string, number>>(
+        `/budget/${userId}/sub-budget-usage`,
+        token,
+    );
+}
+
+export async function createSubBudget(
+    userId: number,
+    name: string,
+    amount: number,
+    token: string,
+): Promise<SubBudget> {
+    return request<SubBudget>(
+        `/budget/${userId}/sub-budgets`,
+        token,
+        {
+            method: "POST",
+            body: JSON.stringify({ name, amount }),
+        },
+    );
+}
+
+export async function updateSubBudget(
+    userId: number,
+    subBudgetId: number,
+    name: string,
+    amount: number,
+    token: string,
+): Promise<SubBudget> {
+    return request<SubBudget>(
+        `/budget/${userId}/sub-budgets/${subBudgetId}`,
+        token,
+        {
+            method: "PUT",
+            body: JSON.stringify({ name, amount }),
+        },
+    );
+}
+
+export async function deleteSubBudget(
+    userId: number,
+    subBudgetId: number,
+    token: string,
+): Promise<void> {
+    await request<void>(
+        `/budget/${userId}/sub-budgets/${subBudgetId}`,
+        token,
+        { method: "DELETE" },
+    );
+}
+
+export async function getMerchantMappings(
+    userId: number,
+    token: string,
+): Promise<MerchantBudgetMapping[]> {
+    return request<MerchantBudgetMapping[]>(
+        `/budget/${userId}/merchant-mappings`,
+        token,
+    );
+}
+
+export async function saveMerchantMapping(
+    userId: number,
+    storeName: string,
+    subBudgetId: number,
+    token: string,
+): Promise<MerchantBudgetMapping> {
+    return request<MerchantBudgetMapping>(
+        `/budget/${userId}/merchant-mappings`,
+        token,
+        {
+            method: "PUT",
+            body: JSON.stringify({ storeName, subBudgetId }),
+        },
+    );
+}
+
+export async function deleteMerchantMapping(
+    userId: number,
+    storeName: string,
+    token: string,
+): Promise<void> {
+    await request<void>(
+        `/budget/${userId}/merchant-mappings?storeName=${encodeURIComponent(storeName)}`,
+        token,
+        { method: "DELETE" },
+    );
 }

@@ -1,11 +1,15 @@
 package com.backend.budgetservice.receipt;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
+@Getter
+@Setter
 @Table(name = "receipt_spending")
 public class Receipt {
 
@@ -22,6 +26,15 @@ public class Receipt {
     @Column(name = "total_amount")
     private BigDecimal totalAmount;
 
+    @Column(name = "store_name")
+    private String storeName;
+
+    @Column(name = "category")
+    private String category;
+
+    @Column(name = "sub_budget_id")
+    private Long subBudgetId;
+
     public Receipt() {
     }
 
@@ -34,38 +47,6 @@ public class Receipt {
         this.receiptId = receiptId;
         this.userId = userId;
         this.receiptDate = receiptDate;
-        this.totalAmount = totalAmount;
-    }
-
-    public Long getReceiptId() {
-        return receiptId;
-    }
-
-    public void setReceiptId(Long receiptId) {
-        this.receiptId = receiptId;
-    }
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    public LocalDate getReceiptDate() {
-        return receiptDate;
-    }
-
-    public void setReceiptDate(LocalDate receiptDate) {
-        this.receiptDate = receiptDate;
-    }
-
-    public BigDecimal getTotalAmount() {
-        return totalAmount;
-    }
-
-    public void setTotalAmount(BigDecimal totalAmount) {
         this.totalAmount = totalAmount;
     }
 }

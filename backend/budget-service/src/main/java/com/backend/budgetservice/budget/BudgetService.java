@@ -8,7 +8,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -49,87 +51,79 @@ public class BudgetService {
     }
 
     public BigDecimal getSpentThisMonth(Long userId) {
-
         List<Receipt> receipts =
                 receiptRepository.findByUserId(userId);
 
-        LocalDate now = LocalDate.now();
-
-        LocalDate startOfMonth =
-                now.withDayOfMonth(1);
-
-        LocalDate startOfNextMonth =
-                startOfMonth.plusMonths(1);
+        LocalDate startOfMonth = LocalDate.now().withDayOfMonth(1);
+        LocalDate startOfNextMonth = startOfMonth.plusMonths(1);
 
         return receipts.stream()
+                .filter(receipt -> receipt.getReceiptDate() != null)
                 .filter(receipt ->
-                        receipt.getReceiptDate() != null
-                )
+                        !receipt.getReceiptDate().isBefore(startOfMonth))
                 .filter(receipt ->
-                        !receipt.getReceiptDate()
-                                .isBefore(startOfMonth)
-                )
-                .filter(receipt ->
-                        receipt.getReceiptDate()
-                                .isBefore(startOfNextMonth)
-                )
+                        receipt.getReceiptDate().isBefore(startOfNextMonth))
                 .map(Receipt::getTotalAmount)
-                .filter(amount ->
-                        amount != null
-                )
-                .reduce(
-                        BigDecimal.ZERO,
+                .filter(amount -> amount != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public Map<Long, BigDecimal> getSubBudgetSpendingThisMonth(
+            Long userId
+    ) {
+        YearMonth currentMonth = YearMonth.now();
+        LocalDate startDate = currentMonth.atDay(1);
+        LocalDate endDate = currentMonth.plusMonths(1).atDay(1);
+
+        Map<Long, BigDecimal> spending = new HashMap<>();
+
+        receiptRepository.findByUserId(userId).forEach(receipt -> {
+            if (receipt.getSubBudgetId() == null
+                    || receipt.getReceiptDate() == null
+                    || receipt.getTotalAmount() == null) {
+                return;
+            }
+
+            if (!receipt.getReceiptDate().isBefore(startDate)
+                    && receipt.getReceiptDate().isBefore(endDate)) {
+                spending.merge(
+                        receipt.getSubBudgetId(),
+                        receipt.getTotalAmount(),
                         BigDecimal::add
                 );
+            }
+        });
+
+        return spending;
     }
 
     public BudgetSummary getBudgetSummary(Long userId) {
-
         Budget budget = budgetRepository.findByUserId(userId)
                 .orElseThrow(() ->
-                        new RuntimeException("Budget not found")
-                );
+                        new RuntimeException("Budget not found"));
 
-        BigDecimal spent =
-                getSpentThisMonth(userId);
+        BigDecimal spent = getSpentThisMonth(userId);
 
         BigDecimal fixedExpenses =
                 fixedExpenseRepository.findByUserId(userId)
                         .stream()
                         .map(FixedExpense::getAmount)
-                        .filter(amount ->
-                                amount != null
-                        )
-                        .reduce(
-                                BigDecimal.ZERO,
-                                BigDecimal::add
-                        );
+                        .filter(amount -> amount != null)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal budgetAmount =
-                budget.getAmount();
-
-        BigDecimal totalUsed =
-                spent.add(fixedExpenses);
-
-        BigDecimal remaining =
-                budgetAmount.subtract(totalUsed);
+        BigDecimal budgetAmount = budget.getAmount();
+        BigDecimal totalUsed = spent.add(fixedExpenses);
+        BigDecimal remaining = budgetAmount.subtract(totalUsed);
 
         double percentageUsed;
 
         if (budgetAmount.compareTo(BigDecimal.ZERO) == 0) {
             percentageUsed = 0;
         } else {
-            percentageUsed =
-                    totalUsed
-                            .divide(
-                                    budgetAmount,
-                                    4,
-                                    RoundingMode.HALF_UP
-                            )
-                            .multiply(
-                                    BigDecimal.valueOf(100)
-                            )
-                            .doubleValue();
+            percentageUsed = totalUsed
+                    .divide(budgetAmount, 4, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100))
+                    .doubleValue();
         }
 
         return new BudgetSummary(
@@ -151,11 +145,7 @@ public class BudgetService {
             String category
     ) {
         FixedExpense fixedExpense =
-                new FixedExpense(
-                        userId,
-                        amount,
-                        category
-                );
+                new FixedExpense(userId, amount, category);
 
         return fixedExpenseRepository.save(fixedExpense);
     }
@@ -166,8 +156,7 @@ public class BudgetService {
     ) {
         fixedExpenseRepository.findById(expenseId)
                 .filter(expense ->
-                        expense.getUserId().equals(userId)
-                )
+                        expense.getUserId().equals(userId))
                 .ifPresent(fixedExpenseRepository::delete);
     }
 
@@ -182,46 +171,29 @@ public class BudgetService {
             int month
     ) {
         return budgetHistoryRepository
-                .findByUserIdAndYearAndMonth(
-                        userId,
-                        year,
-                        month
-                );
+                .findByUserIdAndYearAndMonth(userId, year, month);
     }
 
     public BudgetHistory createHistorySnapshot(
             Long userId,
             YearMonth month
     ) {
-
         Budget budget = budgetRepository.findByUserId(userId)
                 .orElseThrow(() ->
-                        new RuntimeException("Budget not found")
-                );
+                        new RuntimeException("Budget not found"));
 
-        BigDecimal spent =
-                getSpentForMonth(userId, month);
+        BigDecimal spent = getSpentForMonth(userId, month);
 
         BigDecimal fixedExpenses =
                 fixedExpenseRepository.findByUserId(userId)
                         .stream()
                         .map(FixedExpense::getAmount)
-                        .filter(amount ->
-                                amount != null
-                        )
-                        .reduce(
-                                BigDecimal.ZERO,
-                                BigDecimal::add
-                        );
+                        .filter(amount -> amount != null)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal budgetAmount =
-                budget.getAmount();
-
-        BigDecimal totalUsed =
-                spent.add(fixedExpenses);
-
-        BigDecimal remaining =
-                budgetAmount.subtract(totalUsed);
+        BigDecimal budgetAmount = budget.getAmount();
+        BigDecimal totalUsed = spent.add(fixedExpenses);
+        BigDecimal remaining = budgetAmount.subtract(totalUsed);
 
         BudgetHistory history = new BudgetHistory(
                 userId,
@@ -240,36 +212,20 @@ public class BudgetService {
             Long userId,
             YearMonth month
     ) {
-
         List<Receipt> receipts =
                 receiptRepository.findByUserId(userId);
 
-        LocalDate startOfMonth =
-                month.atDay(1);
-
-        LocalDate startOfNextMonth =
-                month.plusMonths(1).atDay(1);
+        LocalDate startOfMonth = month.atDay(1);
+        LocalDate startOfNextMonth = month.plusMonths(1).atDay(1);
 
         return receipts.stream()
+                .filter(receipt -> receipt.getReceiptDate() != null)
                 .filter(receipt ->
-                        receipt.getReceiptDate() != null
-                )
+                        !receipt.getReceiptDate().isBefore(startOfMonth))
                 .filter(receipt ->
-                        !receipt.getReceiptDate()
-                                .isBefore(startOfMonth)
-                )
-                .filter(receipt ->
-                        receipt.getReceiptDate()
-                                .isBefore(startOfNextMonth)
-                )
+                        receipt.getReceiptDate().isBefore(startOfNextMonth))
                 .map(Receipt::getTotalAmount)
-                .filter(amount ->
-                        amount != null
-                )
-                .reduce(
-                        BigDecimal.ZERO,
-                        BigDecimal::add
-                );
+                .filter(amount -> amount != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }
-
