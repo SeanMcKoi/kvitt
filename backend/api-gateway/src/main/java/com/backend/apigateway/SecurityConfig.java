@@ -1,9 +1,11 @@
+
 package com.backend.apigateway;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -26,7 +28,8 @@ public class SecurityConfig {
 
         if (keyBytes.length < 48) {
             throw new IllegalArgumentException(
-                    "JWT secret must be at least 48 bytes for HS384");
+                    "JWT secret must be at least 48 bytes for HS384"
+            );
         }
 
         SecretKeySpec key =
@@ -43,6 +46,7 @@ public class SecurityConfig {
             ServerHttpSecurity http) {
 
         return http
+                .cors(Customizer.withDefaults())
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()

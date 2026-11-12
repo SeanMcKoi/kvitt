@@ -1,7 +1,12 @@
+
 package com.backend.budgetservice.budget;
 
 import com.backend.budgetservice.receipt.MerchantBudgetMapping;
 import com.backend.budgetservice.receipt.MerchantBudgetMappingService;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,21 +16,12 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/budget")
+@RequiredArgsConstructor
 public class BudgetController {
 
     private final BudgetService budgetService;
     private final SubBudgetService subBudgetService;
     private final MerchantBudgetMappingService merchantBudgetMappingService;
-
-    public BudgetController(
-            BudgetService budgetService,
-            SubBudgetService subBudgetService,
-            MerchantBudgetMappingService merchantBudgetMappingService
-    ) {
-        this.budgetService = budgetService;
-        this.subBudgetService = subBudgetService;
-        this.merchantBudgetMappingService = merchantBudgetMappingService;
-    }
 
     @GetMapping("/{userId}")
     public ResponseEntity<BudgetResponse> getBudget(
@@ -148,7 +144,8 @@ public class BudgetController {
         SubBudget subBudget = subBudgetService.createSubBudget(
                 userId,
                 request.getName(),
-                request.getAmount()
+                request.getAmount(),
+                request.getColor()
         );
 
         return ResponseEntity.ok(subBudget);
@@ -164,7 +161,8 @@ public class BudgetController {
                         userId,
                         subBudgetId,
                         request.getName(),
-                        request.getAmount()
+                        request.getAmount(),
+                        request.getColor()
                 )
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
@@ -228,90 +226,35 @@ public class BudgetController {
         return ResponseEntity.noContent().build();
     }
 
+    @Getter
+    @Setter
+    @NoArgsConstructor
     public static class BudgetRequest {
         private BigDecimal amount;
-
-        public BudgetRequest() {
-        }
-
-        public BigDecimal getAmount() {
-            return amount;
-        }
-
-        public void setAmount(BigDecimal amount) {
-            this.amount = amount;
-        }
     }
 
+    @Getter
+    @Setter
+    @NoArgsConstructor
     public static class FixedExpenseRequest {
         private BigDecimal amount;
         private String category;
-
-        public FixedExpenseRequest() {
-        }
-
-        public String getCategory() {
-            return category;
-        }
-
-        public void setCategory(String category) {
-            this.category = category;
-        }
-
-        public BigDecimal getAmount() {
-            return amount;
-        }
-
-        public void setAmount(BigDecimal amount) {
-            this.amount = amount;
-        }
     }
 
+    @Getter
+    @Setter
+    @NoArgsConstructor
     public static class SubBudgetRequest {
         private String name;
         private BigDecimal amount;
-
-        public SubBudgetRequest() {
-        }
-
-        public String getName() {
-            return name;
-        }
-
-        public void setName(String name) {
-            this.name = name;
-        }
-
-        public BigDecimal getAmount() {
-            return amount;
-        }
-
-        public void setAmount(BigDecimal amount) {
-            this.amount = amount;
-        }
+        private String color;
     }
 
+    @Getter
+    @Setter
+    @NoArgsConstructor
     public static class MerchantMappingRequest {
         private String storeName;
         private Long subBudgetId;
-
-        public MerchantMappingRequest() {
-        }
-
-        public String getStoreName() {
-            return storeName;
-        }
-
-        public void setStoreName(String storeName) {
-            this.storeName = storeName;
-        }
-
-        public Long getSubBudgetId() {
-            return subBudgetId;
-        }
-
-        public void setSubBudgetId(Long subBudgetId) {
-            this.subBudgetId = subBudgetId;
-        }
     }
 }

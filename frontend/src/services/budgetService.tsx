@@ -1,3 +1,4 @@
+
 const API_URL = "http://localhost:8080/api";
 
 export interface Budget {
@@ -38,6 +39,7 @@ export interface SubBudget {
     userId: number;
     name: string;
     amount: number;
+    color: string;
 }
 
 export interface MerchantBudgetMapping {
@@ -205,13 +207,14 @@ export async function createSubBudget(
     name: string,
     amount: number,
     token: string,
+    color: string = "#6366F1",
 ): Promise<SubBudget> {
     return request<SubBudget>(
         `/budget/${userId}/sub-budgets`,
         token,
         {
             method: "POST",
-            body: JSON.stringify({ name, amount }),
+            body: JSON.stringify({ name, amount, color }),
         },
     );
 }
@@ -222,13 +225,14 @@ export async function updateSubBudget(
     name: string,
     amount: number,
     token: string,
+    color: string = "#6366F1",
 ): Promise<SubBudget> {
     return request<SubBudget>(
         `/budget/${userId}/sub-budgets/${subBudgetId}`,
         token,
         {
             method: "PUT",
-            body: JSON.stringify({ name, amount }),
+            body: JSON.stringify({ name, amount, color }),
         },
     );
 }

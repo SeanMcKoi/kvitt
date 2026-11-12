@@ -26,7 +26,7 @@ public class MerchantCategoryService {
                         new ClassPathResource("merchants.csv").getInputStream(),
                         StandardCharsets.UTF_8))) {
 
-            String line = reader.readLine(); // Skip CSV header
+            String line = reader.readLine();
 
             while ((line = reader.readLine()) != null) {
                 if (line.isBlank()) {
