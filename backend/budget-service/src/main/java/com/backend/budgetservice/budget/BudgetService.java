@@ -1,3 +1,4 @@
+
 package com.backend.budgetservice.budget;
 
 import com.backend.budgetservice.receipt.Receipt;
@@ -8,7 +9,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -81,6 +84,37 @@ public class BudgetService {
                         BigDecimal.ZERO,
                         BigDecimal::add
                 );
+    }
+
+    // Sub-budget spending
+
+    public Map<Long, BigDecimal> getSubBudgetSpendingThisMonth(
+            Long userId
+    ) {
+        YearMonth currentMonth = YearMonth.now();
+        LocalDate startDate = currentMonth.atDay(1);
+        LocalDate endDate = currentMonth.plusMonths(1).atDay(1);
+
+        Map<Long, BigDecimal> spending = new HashMap<>();
+
+        receiptRepository.findByUserId(userId).forEach(receipt -> {
+            if (receipt.getSubBudgetId() == null
+                    || receipt.getReceiptDate() == null
+                    || receipt.getTotalAmount() == null) {
+                return;
+            }
+
+            if (!receipt.getReceiptDate().isBefore(startDate)
+                    && receipt.getReceiptDate().isBefore(endDate)) {
+                spending.merge(
+                        receipt.getSubBudgetId(),
+                        receipt.getTotalAmount(),
+                        BigDecimal::add
+                );
+            }
+        });
+
+        return spending;
     }
 
     public Optional<BudgetSummary> getBudgetSummary(Long userId) {
@@ -272,4 +306,3 @@ public class BudgetService {
                 );
     }
 }
-
