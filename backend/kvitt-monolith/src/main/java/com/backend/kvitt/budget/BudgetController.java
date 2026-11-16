@@ -4,6 +4,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/budget")
@@ -39,6 +40,15 @@ public class BudgetController {
         );
     }
 
+    @GetMapping("/{userId}/sub-budget-usage")
+    public ResponseEntity<Map<Long, BigDecimal>> getSubBudgetUsage(
+            @PathVariable Long userId
+    ) {
+        return ResponseEntity.ok(
+                budgetService.getSubBudgetSpendingThisMonth(userId)
+        );
+    }
+
     @PostMapping("/{userId}")
     public ResponseEntity<BudgetResponse> createOrUpdateBudget(
             @PathVariable Long userId,
@@ -48,8 +58,6 @@ public class BudgetController {
                 userId,
                 request.amount()
         );
-
-
 
         return ResponseEntity.ok(
                 new BudgetResponse(

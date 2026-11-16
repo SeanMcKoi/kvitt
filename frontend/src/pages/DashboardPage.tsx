@@ -1,10 +1,11 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
-  getReceipts,
-  updateReceipt,
-  deleteReceipt,
+    getReceipts,
+    updateReceipt,
+    deleteReceipt,
 } from "../services/receiptService";
 import { onReceiptCreated } from "../utils/receiptEvents";
 
@@ -15,202 +16,197 @@ import ReceiptUpload from "../components/receipts/ReceiptUpload";
 import ManualReceiptForm from "../components/receipts/ManualReceiptForm";
 import ReceiptList from "../components/receipts/ReceiptList";
 import EditReceiptModal from "../components/receipts/EditReceiptModal";
-import EntertainmentForm from "../components/receipts/EntertainmentForm";
 
 interface DashboardPageProps {
-  user: User;
-  token: string;
-  onLogout: () => void;
+    user: User;
+    token: string;
+    onLogout: () => void;
 }
 
 export default function DashboardPage({
-  user,
-  token,
-  onLogout,
-}: DashboardPageProps) {
-  const navigate = useNavigate();
+                                          user,
+                                          token,
+                                          onLogout,
+                                      }: DashboardPageProps) {
+    const navigate = useNavigate();
 
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+    const [receipts, setReceipts] = useState<Receipt[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-  const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
-  const [isSavingEdit, setIsSavingEdit] = useState(false);
+    const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
+    const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  useEffect(() => {
-    async function fetchReceipts() {
-      try {
-        const data = await getReceipts(token);
-        setReceipts(data);
-      } catch (error) {
-        console.error("Error fetching receipts:", error);
-        setReceipts([]);
-      } finally {
-        setIsLoading(false);
-      }
-    }
+    useEffect(() => {
+        async function fetchReceipts() {
+            try {
+                const data = await getReceipts(token);
+                setReceipts(data);
+            } catch (error) {
+                console.error("Error fetching receipts:", error);
+                setReceipts([]);
+            } finally {
+                setIsLoading(false);
+            }
+        }
 
-    fetchReceipts();
-  }, [user.id, token]);
+        fetchReceipts();
+    }, [user.id, token]);
 
-  // Receipts verified from a notification are saved outside this page
-  useEffect(
-    () =>
-      onReceiptCreated((receipt) => {
+    // Receipts verified from a notification are saved outside this page
+    useEffect(
+        () =>
+            onReceiptCreated((receipt) => {
+                setReceipts((currentReceipts) => [...currentReceipts, receipt]);
+            }),
+        [],
+    );
+
+    const handleReceiptAdded = (receipt: Receipt) => {
         setReceipts((currentReceipts) => [...currentReceipts, receipt]);
-      }),
-    [],
-  );
+    };
 
-  const handleReceiptAdded = (receipt: Receipt) => {
-    setReceipts((currentReceipts) => [...currentReceipts, receipt]);
-  };
+    const handleEditReceipt = (receipt: Receipt) => {
+        setEditingReceipt(receipt);
+    };
 
-  const handleEditReceipt = (receipt: Receipt) => {
-    setEditingReceipt(receipt);
-  };
+    const handleCancelEdit = () => {
+        setEditingReceipt(null);
+    };
 
-  const handleCancelEdit = () => {
-    setEditingReceipt(null);
-  };
+    const handleConfirmEdit = async (receipt: Receipt) => {
+        setIsSavingEdit(true);
 
-  const handleConfirmEdit = async (receipt: Receipt) => {
-    setIsSavingEdit(true);
+        try {
+            const updatedReceipt = await updateReceipt(
+                receipt.id,
+                {
+                    storeName: receipt.storeName,
+                    receiptDate: receipt.receiptDate,
+                    location: receipt.location,
+                    totalAmount: receipt.totalAmount ?? 0,
+                    items: receipt.items.map((item) => ({
+                        name: item.name,
+                        quantity: item.quantity,
+                        price: item.price,
+                    })),
+                },
+                token,
+            );
 
-    try {
-      const updatedReceipt = await updateReceipt(
-        receipt.id,
-        {
-          storeName: receipt.storeName,
-          receiptDate: receipt.receiptDate,
-          location: receipt.location,
-          totalAmount: receipt.totalAmount ?? 0,
-          items: receipt.items.map((item) => ({
-            name: item.name,
-            quantity: item.quantity,
-            price: item.price,
-          })),
-        },
-        token,
-      );
+            setReceipts((currentReceipts) =>
+                currentReceipts.map((currentReceipt) =>
+                    currentReceipt.id === updatedReceipt.id
+                        ? updatedReceipt
+                        : currentReceipt,
+                ),
+            );
 
-      setReceipts((currentReceipts) =>
-        currentReceipts.map((currentReceipt) =>
-          currentReceipt.id === updatedReceipt.id
-            ? updatedReceipt
-            : currentReceipt,
-        ),
-      );
+            setEditingReceipt(null);
 
-      setEditingReceipt(null);
+            alert("Receipt updated successfully!");
+        } catch (error) {
+            console.error("Error updating receipt:", error);
+            alert("Could not update the receipt. Please try again.");
+        } finally {
+            setIsSavingEdit(false);
+        }
+    };
 
-      alert("Receipt updated successfully!");
-    } catch (error) {
-      console.error("Error updating receipt:", error);
+    const handleDeleteReceipt = async (receiptId: number) => {
+        try {
+            await deleteReceipt(receiptId, token);
 
-      alert("Could not update the receipt. Please try again.");
-    } finally {
-      setIsSavingEdit(false);
-    }
-  };
+            setReceipts((currentReceipts) =>
+                currentReceipts.filter((receipt) => receipt.id !== receiptId),
+            );
+        } catch (error) {
+            console.error("Error deleting receipt:", error);
+            alert("Could not delete the receipt. Please try again.");
+        }
+    };
 
-  const handleDeleteReceipt = async (receiptId: number) => {
-    try {
-      await deleteReceipt(receiptId, token);
+    const handleLogout = () => {
+        onLogout();
+        navigate("/login");
+    };
 
-      setReceipts((currentReceipts) =>
-        currentReceipts.filter((receipt) => receipt.id !== receiptId),
-      );
-    } catch (error) {
-      console.error("Error deleting receipt:", error);
+    const latestReceipts = [...receipts]
+        .sort((a, b) => {
+            const dateA = a.receiptDate ? new Date(a.receiptDate).getTime() : 0;
+            const dateB = b.receiptDate ? new Date(b.receiptDate).getTime() : 0;
 
-      alert("Could not delete the receipt. Please try again.");
-    }
-  };
+            return dateB - dateA;
+        })
+        .slice(0, 5);
 
-  const handleLogout = () => {
-    onLogout();
-    navigate("/login");
-  };
+    return (
+        <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
+            <header className="mb-8 flex items-center justify-between">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+                        Dashboard
+                    </h1>
 
-  const latestReceipts = [...receipts]
-    .sort((a, b) => {
-      const dateA = a.receiptDate ? new Date(a.receiptDate).getTime() : 0;
-      const dateB = b.receiptDate ? new Date(b.receiptDate).getTime() : 0;
+                    <p className="mt-1 text-gray-500">Welcome back, {user.email}</p>
+                </div>
 
-      return dateB - dateA;
-    })
-    .slice(0, 5);
+                <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                >
+                    Logout
+                </button>
+            </header>
 
-  return (
-    <main className="min-h-full rounded-3xl bg-white px-6 py-8 shadow-sm sm:px-8">
-      <header className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
-            Dashboard
-          </h1>
+            <section className="mb-8">
+                <h2 className="mb-4 text-xl font-semibold text-gray-900">
+                    Add Receipt
+                </h2>
 
-          <p className="mt-1 text-gray-500">Welcome back, {user.email}</p>
-        </div>
+                <ReceiptUpload token={token} />
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-        >
-          Logout
-        </button>
-      </header>
+                <ManualReceiptForm token={token} onReceiptAdded={handleReceiptAdded} />
+            </section>
 
-      <section className="mb-8">
-        <h2 className="mb-4 text-xl font-semibold text-gray-900">
-          Add Receipt
-        </h2>
+            <section>
+                <div className="mb-4 flex items-center justify-between">
+                    <h2 className="text-xl font-semibold text-gray-900">Your Receipts</h2>
 
-        <ReceiptUpload token={token} />
+                    <button
+                        type="button"
+                        onClick={() => navigate("/receipts")}
+                        className="text-sm font-medium text-indigo-600 transition hover:text-indigo-700"
+                    >
+                        View all
+                    </button>
+                </div>
 
-        <ManualReceiptForm token={token} onReceiptAdded={handleReceiptAdded} />
-      </section>
+                {isLoading ? (
+                    <div className="rounded-xl bg-gray-50 p-8 text-center">
+                        <p className="text-gray-500">Loading receipts...</p>
+                    </div>
+                ) : (
+                    <ReceiptList
+                        receipts={latestReceipts}
+                        onDelete={handleDeleteReceipt}
+                        onEdit={handleEditReceipt}
+                    />
+                )}
+            </section>
 
-      <EntertainmentForm token={token} onReceiptAdded={handleReceiptAdded} />
-
-      <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-gray-900">Your Receipts</h2>
-
-          <button
-            type="button"
-            onClick={() => navigate("/receipts")}
-            className="text-sm font-medium text-indigo-600 transition hover:text-indigo-700"
-          >
-            View all
-          </button>
-        </div>
-
-        {isLoading ? (
-          <div className="rounded-xl bg-gray-50 p-8 text-center">
-            <p className="text-gray-500">Loading receipts...</p>
-          </div>
-        ) : (
-          <ReceiptList
-            receipts={latestReceipts}
-            onDelete={handleDeleteReceipt}
-            onEdit={handleEditReceipt}
-          />
-        )}
-      </section>
-
-      {editingReceipt && (
-        <EditReceiptModal
-          key={`edit-${editingReceipt.id}`}
-          receipt={editingReceipt}
-          isSaving={isSavingEdit}
-          title="Edit Receipt"
-          confirmLabel="Save Changes"
-          token={token}
-          onCancel={handleCancelEdit}
-          onConfirm={handleConfirmEdit}
-        />
-      )}
-    </main>
-  );
+            {editingReceipt && (
+                <EditReceiptModal
+                    key={`edit-${editingReceipt.id}`}
+                    receipt={editingReceipt}
+                    isSaving={isSavingEdit}
+                    title="Edit Receipt"
+                    confirmLabel="Save Changes"
+                    token={token}
+                    onCancel={handleCancelEdit}
+                    onConfirm={handleConfirmEdit}
+                />
+            )}
+        </main>
+    );
 }
