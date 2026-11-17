@@ -301,7 +301,7 @@ You only need this for a clean slate. For everyday code changes `./start` is eno
 
 ## User stories
 
-These are the main scenarios to try once the stack is running. Log in at http://localhost:5173 as the demo user (`demo@user.com` / `password123`) or create an account. The demo user starts with no receipts, so begin with story 1 or 2.
+These are the main scenarios to try once the stack is running. Log in at http://localhost:5173 as the demo user (`demo@user.com` / `password123`) or create an account. The demo user comes with about four years of grocery receipts, so analytics, insights and budgets have data straight away; a new account starts empty, so begin with story 1 or 2.
 
 1. **Scan a receipt.** *As a shopper, I want to photograph a receipt and have the store, date, total and items read for me, so that I don't have to type them in.*
 
