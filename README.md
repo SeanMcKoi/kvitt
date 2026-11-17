@@ -12,7 +12,7 @@ The backend is a set of Spring Boot microservices behind an API gateway. Each se
 - **Receipt scanning:** upload a photo of a receipt (iPhone HEIC images are converted to JPEG in the browser). The store, location, date, total and line items are extracted in the background, so you can keep using the app while it runs. Google Gemini reads the receipt when an API key is set; otherwise, or if Gemini fails, local Tesseract OCR set up for Norwegian receipts takes over.
 - **Notifications:** when a scan finishes, a notification appears under the bell in the navbar. Clicking it opens the receipt editor with the scanned result, and you verify it before it is saved.
 - **Manual entry:** add receipts by hand, and edit or delete existing ones.
-- **Analytics:** total spending, broken down by category, store and month.
+- **Analytics:** spending by month, category and store for a period you choose, compared with the previous period. Click a month, category, store or day to drill down. You also get the most bought items with each item's price history across stores, a spending calendar, rule-based insights (new stores, rising prices, categories that changed) and a forecast of the month's spending against your budget.
 - **Budget:** set a monthly budget, register fixed expenses and see what is left. A snapshot of each month is saved automatically on the 1st of the next month.
 
 ## Architecture
@@ -299,6 +299,38 @@ This stops and removes the containers. The database volumes are kept, so your da
 
 You only need this for a clean slate. For everyday code changes `./start` is enough, because it rebuilds the images whose source has changed.
 
+## User stories
+
+These are the main scenarios to try once the stack is running. Log in at http://localhost:5173 as the demo user (`demo@user.com` / `password123`) or create an account. The demo user starts with no receipts, so begin with story 1 or 2.
+
+1. **Scan a receipt.** *As a shopper, I want to photograph a receipt and have the store, date, total and items read for me, so that I don't have to type them in.*
+
+   On the Dashboard, choose a file from [`mock-receipts`](backend/receipt-service/src/test/resources/mock-receipts) under **Upload Receipt Image** and click **Upload & Scan**. You can keep using the app while it scans. When a notification appears under the bell, click it, compare the result with `expected.json`, correct anything that is wrong and click **Confirm & Save**. The `*_photo.jpg` files show how scanning copes with real photos.
+
+2. **Add receipts by hand and keep them correct.** *As a user, I want to add, find, edit and delete receipts, so that my spending data stays accurate.*
+
+   On the Dashboard, add a receipt under **Enter Manually**, or a cinema ticket or similar under **Add Entertainment**. On **Receipts**, search by store or item (for example `KIWI` or `egg`), filter by week, month or year, and edit or delete a receipt.
+
+3. **See where the money goes.** *As a user, I want my spending broken down by month, category, store and item, so that I can see where to cut back.*
+
+   Open **Analytics** once a few receipts are saved. New receipts show up a moment after saving, because analytics-service builds its data from Kafka events. Change the period at the top and compare it with the previous period in the cards. Click a month bar, a category in the donut chart, a store in the table or a day in the spending calendar to drill down, and remove filters with the chips at the top. Click an item under the most bought items to see its price history across stores.
+
+4. **Stay within a monthly budget.** *As a user, I want to set a monthly budget and fixed expenses and see what is left as I add receipts, so that I notice early when I'm about to overspend.*
+
+   On **Budget**, set the monthly budget and add fixed expenses such as rent or streaming. Add a receipt dated this month and check that the amount spent and the remaining amount update. Each month is saved to the history on the 1st of the next month, so a fresh install has no history yet.
+
+5. **Get insights and a forecast.** *As a user, I want the app to point out changes in my spending and project the month's total, so that I can react before the month ends.*
+
+   With a budget set, open **Analytics** with a period that ends today, such as **This month** or **12 months**. The forecast card projects the month's spending against the budget minus fixed expenses. The insights at the top point out new stores, rising prices, the largest receipt and categories that changed, and clicking one opens the matching filter or price history. Category changes need receipts from the three periods before the selected one.
+
+6. **Keep my data private.** *As a user, I want only my own receipts, analytics and budget to be visible to me, so that my data stays private.*
+
+   Click **Create Account** on the login page to register a second account. It starts empty, and nothing from the first account shows up. Every service takes the user from the token, and requests without a valid token get `401`.
+
+7. **Watch the services run.** *As an operator, I want to see the health of every service and run more instances of a busy one, so that the system keeps up with the load.*
+
+   Open the Consul UI at http://localhost:8500 to see each service and its health check. Scale receipt-service as described in [Rebuild a single service](#rebuild-a-single-service) and upload several receipts: the gateway spreads requests over the instances, and the scan workers share the topic's 3 partitions.
+
 ## Development
 
 ### Rebuild a single service
@@ -385,12 +417,19 @@ All endpoints are reached through the gateway on `http://localhost:8080`. Everyt
 
 **Analytics**
 
+Every analytics endpoint except `items/price-history` takes the optional query parameters `from` and `to` (ISO dates, both inclusive), `category` and `store`, for example `/api/analytics/me/by-store?from=2026-10-01&to=2026-10-31&category=DAIRY_AND_EGGS`. A `from` after `to` returns `400`.
+
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/analytics/me/summary` | Number of receipts and total spent |
+| `GET` | `/api/analytics/me/summary` | Number of receipts, total spent and number of items |
 | `GET` | `/api/analytics/me/by-category` | Amount spent and item count per category |
-| `GET` | `/api/analytics/me/by-store` | Amount spent and receipt count per store |
+| `GET` | `/api/analytics/me/by-store` | Amount spent, receipt count and last visit per store |
 | `GET` | `/api/analytics/me/by-month` | Amount spent per month |
+| `GET` | `/api/analytics/me/by-month-category` | Amount spent per month and category, for the stacked monthly chart |
+| `GET` | `/api/analytics/me/by-day` | Amount spent and receipt count per day, for the spending calendar |
+| `GET` | `/api/analytics/me/items/top` | The most bought items, with amount spent, times bought, quantity, average and last unit price, and last purchase date. `sort=spend` (default) or `sort=count`; `limit` from 1 to 50, 10 by default |
+| `GET` | `/api/analytics/me/items/price-history?name=<item>` | The unit price of one item each time it was bought, with the date and store. `name` is required and matched regardless of case |
+| `GET` | `/api/analytics/me/insights` | Insights for the period: categories that changed compared with the average of the three previous periods of the same length, price increases, new stores, the share of uncategorised spending and the largest receipt. Each insight links to the matching filter or item. Only `from` and `to` apply |
 
 **Budget**
 
@@ -502,3 +541,13 @@ Everything runs with development defaults, and all credentials in the repository
   To send a set-aside event again once the cause is fixed, clear `failed_at`: `UPDATE outbox_events SET failed_at = NULL, attempts = 0 WHERE id = <id>`.
 - **OCR misreads a receipt:** receipt-service logs the raw Tesseract output for every scanned image (`docker compose logs receipt-service` in `backend/Docker`), which helps when tuning the parsers in `backend/receipt-service/src/main/java/com/backend/receiptservice/ocr/parser`.
 - **Check the gateway's routes:** they are defined in [`GatewayConfig`](backend/api-gateway/src/main/java/com/backend/apigateway/GatewayConfig.java). The actuator's route listing is switched off, so it doesn't reveal the routes to everyone.
+
+## Team contributions
+
+We split the work by service: each of us owned the services we built end to end, backend and frontend, and most changes went through pull requests on GitHub.
+
+| Member | GitHub | Responsibilities |
+|---|---|---|
+| Sean Hansen | [SeanMcKoi](https://github.com/SeanMcKoi) | The first monolith and the React frontend; receipt-service, with Tesseract OCR, the receipt parsers, Gemini reading, item categories and HEIC conversion; auth-service, with registration and RS256 tokens; the API gateway, Consul discovery, health checks and load balancing; background scanning with the transactional outbox and dead-letter topics; notification-service with live updates; Swagger sign-in; much of the Docker setup and of this README |
+| Isac Rahman | [IsacRahman](https://github.com/IsacRahman) | Budgets, first in the monolith and then as budget-service: the monthly budget, fixed expenses and monthly history; JWT validation in the gateway; editing receipts before and after saving, with the store dropdown; receipt search and date filters; entertainment and electricity expenses |
+| Ole Bekkevold | [smaddicted](https://github.com/smaddicted) | analytics-service and the Analytics page: receipt snapshots built from events, the analytics and insights endpoints, period filters and comparison, drill-down, charts, the spending calendar, price history and the forecast; the Kafka broker, the receipt event flow and the shared `kvitt-events` contract; budget-service as a Kafka consumer; Tesseract tuning for photographed receipts and the mock receipts; the README rewrite for the microservice version |
