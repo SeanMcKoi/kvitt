@@ -89,8 +89,8 @@ public class ItemParser {
     private boolean isSummaryBoundary(String upper) {
         return upper.contains("VARER") || upper.contains("SUM ")
                 || upper.startsWith("SUM") || upper.contains("BANK")
-                || upper.contains("MVA%") || upper.contains("TOTALT")
-                || upper.contains("GRUNNLAG");
+                || upper.contains("MVA%") || upper.startsWith("TOTAL")
+                || upper.contains("TOTALT") || upper.contains("GRUNNLAG");
     }
 
     private boolean isMetadataHeader(String upper) {

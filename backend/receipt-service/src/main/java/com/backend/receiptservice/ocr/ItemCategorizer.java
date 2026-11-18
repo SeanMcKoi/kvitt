@@ -4,11 +4,14 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Component
 public class ItemCategorizer {
 
     private static final Set<String> DEPOSIT_WORDS = Set.of("PANT", "FLASKEPANT", "BURPANT");
+
+    private static final Pattern DISH_SEPARATOR = Pattern.compile("(?i)\\s+(?:I|MED)\\s+");
 
     /** Returns the category identifier (an {@link ItemCategory} name) for the given item name. */
     public String categorize(String itemName) {
@@ -26,6 +29,18 @@ public class ItemCategorizer {
             return ItemCategory.DEPOSIT;
         }
 
+        String[] parts = DISH_SEPARATOR.split(itemName.trim(), 2);
+        if (parts.length == 2) {
+            ItemCategory main = classifyTokens(ItemNameNormalizer.tokenize(parts[0]));
+            if (main != ItemCategory.OTHER) {
+                return main;
+            }
+        }
+
+        return classifyTokens(tokens);
+    }
+
+    private static ItemCategory classifyTokens(List<String> tokens) {
         for (CategoryRules.Rule rule : CategoryRules.ORDERED) {
             if (rule.matchesHead(tokens)) {
                 return rule.category();

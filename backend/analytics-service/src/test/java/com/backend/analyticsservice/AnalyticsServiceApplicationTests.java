@@ -1,9 +1,9 @@
 package com.backend.analyticsservice;
 
+import com.backend.analyticsservice.support.ServiceTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@ServiceTest
 class AnalyticsServiceApplicationTests {
 
     @Test

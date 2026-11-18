@@ -1,9 +1,9 @@
 package com.backend.receiptservice;
 
+import com.backend.receiptservice.support.ServiceTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@ServiceTest
 class ReceiptServiceApplicationTests {
 
     @Test
