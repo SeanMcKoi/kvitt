@@ -79,10 +79,19 @@ public class MerchantCategoryService {
 
         String normalizedStore = normalize(storeName);
 
-        return merchants.stream()
-                .filter(merchant -> merchant.searchNames().stream()
-                        .anyMatch(name -> matchesMerchant(normalizedStore, name)))
-                .findFirst()
+        MerchantEntry best = null;
+        int bestLength = 0;
+
+        for (MerchantEntry merchant : merchants) {
+            for (String name : merchant.searchNames()) {
+                if (name.length() > bestLength && matchesMerchant(normalizedStore, name)) {
+                    best = merchant;
+                    bestLength = name.length();
+                }
+            }
+        }
+
+        return Optional.ofNullable(best)
                 .map(merchant -> new MerchantCategory(
                         merchant.category(),
                         merchant.subcategory()

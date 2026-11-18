@@ -76,7 +76,8 @@ public class NorgesGruppenStrategy implements ReceiptParsingStrategy {
 
             // Boundary check for receipt totals
             if (upper.contains("SUM ") || upper.startsWith("SUM") || upper.contains("BANK")
-                    || upper.contains("MVA%") || upper.contains("TOTALT") || upper.contains("GRUNNLAG")) {
+                    || upper.contains("MVA%") || upper.startsWith("TOTAL") || upper.contains("TOTALT")
+                    || upper.contains("GRUNNLAG")) {
                 break;
             }
 
@@ -167,7 +168,7 @@ public class NorgesGruppenStrategy implements ReceiptParsingStrategy {
     }
 
     private String parseLocation(String rawText) {
-        Pattern pattern = Pattern.compile("(?i)(?:KIWI|MENY|SPAR|JOKER)\\s+\\d{1,4}\\s+([A-ZÆØÅæøå\\s]{3,30})");
+        Pattern pattern = Pattern.compile("(?i)(?:KIWI|MENY|SPAR|JOKER)[ \\t]+\\d{1,4}[ \\t]+([A-ZÆØÅæøå][A-ZÆØÅæøå \\t]{2,29})");
         Matcher matcher = pattern.matcher(rawText);
         return matcher.find() ? matcher.group(1).replaceAll("\\s+", " ").trim() : null;
     }

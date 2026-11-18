@@ -11,7 +11,7 @@ public class LocationParser {
     private static final Logger log = LoggerFactory.getLogger(LocationParser.class);
 
     private static final Pattern ADDRESS_PATTERN = Pattern.compile(
-            "(?i)([A-ZÆØÅæøå\\s]{3,30}\\s+(?:MARKVEIEN|VEIEN|VEI|GATE|GATA|TORG|PLASS)\\s*\\d{0,4}[A-Za-z]?)"
+            "(?i)(?<!\\p{L})((?:\\p{L}+[ \\t]+){0,3}\\p{L}*(?:VEIEN|VEI|GATEN|GATA|GATE|TORGET|TORG|PLASSEN|PLASS)[ \\t]*\\d{1,4}[A-Za-z]?)(?![\\p{L}\\d])"
     );
 
     public String parse(String text) {

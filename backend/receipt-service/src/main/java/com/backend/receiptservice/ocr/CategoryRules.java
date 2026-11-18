@@ -74,7 +74,7 @@ final class CategoryRules {
                     .stems("SJOKO", "KARAMELL", "DROPS", "TYGGIS", "TYGGEGUMMI", "NOUGAT",
                             "MARSIPAN", "SMÅGODT", "SMAGODT", "SNACK", "NACHO", "PEPPERKAKE",
                             "PASTILL", "OSTEPOPP", "NUGATTI", "FREIA", "MARABOU", "TOBLERONE",
-                            "DAIM", "OREO", "KVIKK"),
+                            "DAIM", "OREO", "KVIKK", "SMASH"),
 
             // ALKOHOLFRI is a head here so that "ALKOHOLFRI ØL" is a beverage, not alcohol.
             new Rule(BEVERAGES)
@@ -91,8 +91,8 @@ final class CategoryRules {
                     .heads("SIDER", "VIN", "LIKØR", "LIKOR", "VODKA", "WHISKY", "WHISKEY",
                             "AKEVITT", "SNAPS", "BRANDY", "CHAMPAGNE", "PROSECCO", "JULEØL",
                             "HVETEØL", "LYSØL", "PILSNER")
-                    .exact("ØL", "GIN", "RUM", "IPA", "PILS", "LAGER", "STOUT", "CIDER")
-                    .stems("PILSNER", "CARLSBERG", "HEINEKEN", "TUBORG", "CORONA", "AASS", "HANSA",
+                    .exact("ØL", "GIN", "RUM", "IPA", "PILS", "LAGER", "STOUT", "CIDER", "CAVA")
+                    .stems("PILSNER", "MUSSERENDE", "CARLSBERG", "HEINEKEN", "TUBORG", "CORONA", "AASS", "HANSA",
                             "MACK", "ØLBRYGG"),
 
             // EGG and OST are exact only: PÅLEGG ends in EGG, KOST/FROST end in OST.
@@ -121,7 +121,8 @@ final class CategoryRules {
                             "PIZZABUNN"),
 
             new Rule(MEAT_AND_POULTRY)
-                    .heads("KJØTT", "KJOTT", "PØLSE", "POLSE", "SKINKE", "SALAMI", "KOTELETT")
+                    .heads("KJØTT", "KJOTT", "PØLSE", "POLSE", "PØLSER", "POLSER", "SKINKE", "SALAMI",
+                            "KOTELETT")
                     .stems("KJØTT", "KJOTT", "KYLLING", "KALKUN", "BACON", "SVINE", "OKSE", "LAMME",
                             "BIFF", "HAMBURGER", "PØLSE", "POLSE", "SKINKE", "LEVERPOSTEI",
                             "MEDISTER", "RIBBE", "SPEKE", "KARBONADE", "ENTREKOTE", "FLESK",

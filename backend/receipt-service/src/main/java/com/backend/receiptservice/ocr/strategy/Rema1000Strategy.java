@@ -2,6 +2,7 @@ package com.backend.receiptservice.ocr.strategy;
 
 import com.backend.receiptservice.ocr.ItemCategorizer;
 import com.backend.receiptservice.ocr.model.OcrResponse;
+import com.backend.receiptservice.ocr.parser.LocationParser;
 import com.backend.receiptservice.receipt.ReceiptItem;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,7 @@ import java.util.regex.Pattern;
 public class Rema1000Strategy implements ReceiptParsingStrategy {
 
     private final ItemCategorizer categorizer;
+    private final LocationParser locationParser = new LocationParser();
 
     public Rema1000Strategy(ItemCategorizer categorizer) {
         this.categorizer = categorizer;
@@ -91,9 +93,7 @@ public class Rema1000Strategy implements ReceiptParsingStrategy {
     }
 
     private String parseLocation(String rawText) {
-        Pattern pattern = Pattern.compile("(?i)([A-ZÆØÅæøå\\s]{3,30}\\s+(?:VEIEN|GATE|GATA|VEI|TORG|PLASS)\\s+\\d{1,4})");
-        Matcher matcher = pattern.matcher(rawText);
-        return matcher.find() ? matcher.group(1).replaceAll("\\s+", " ").trim() : null;
+        return locationParser.parse(rawText);
     }
 
     private LocalDate parseDate(String rawText) {
