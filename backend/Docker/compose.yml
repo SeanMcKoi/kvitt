@@ -127,6 +127,8 @@ services:
     build:
       context: ..
       dockerfile: receipt-service/Dockerfile
+    deploy:
+      replicas: 2
     depends_on:
       consul:
         condition: service_healthy
@@ -158,9 +160,12 @@ services:
     build:
       context: ..
       dockerfile: ocr-service/Dockerfile
+    deploy:
+      replicas: 2
     # Don't also set GEMINI_API_KEY under environment: a blank value there overrides this file
     env_file:
-      - ../.env
+      - path: ../.env
+        required: false
     depends_on:
       consul:
         condition: service_healthy
@@ -290,6 +295,12 @@ services:
       timeout: *service-health-timeout
       retries: *service-health-retries
       start_period: *service-health-start
+
+  frontend:
+    build:
+      context: ../../frontend
+    ports:
+      - "5173:80"
 
 volumes:
   auth-db-data:

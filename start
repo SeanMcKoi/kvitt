@@ -12,7 +12,7 @@ trap 'echo -e "\n🛑 Stopping Local Frontend..."; kill $(jobs -p) 2>/dev/null; 
 echo "=== 🐳 Starting Microservices in Docker ==="
 cd "$PROJECT_ROOT/backend/Docker"
 # compose.dev.yml also publishes the databases and Kafka for local development
-docker compose --env-file ../.env -f compose.yml -f compose.dev.yml up -d --build
+docker compose -f compose.yml -f compose.dev.yml up -d --build --scale frontend=0
 
 echo "=== Starting Local Frontend (Vite) ==="
 cd "$PROJECT_ROOT/frontend"
@@ -20,4 +20,4 @@ npm run dev &
 
 echo "=== Attaching to API Gateway Logs (Ctrl+C to detach) ==="
 cd "$PROJECT_ROOT/backend/Docker"
-docker compose --env-file ../.env -f compose.yml -f compose.dev.yml logs -f api-gateway
+docker compose -f compose.yml -f compose.dev.yml logs -f api-gateway

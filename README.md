@@ -64,7 +64,7 @@ The frontend only talks to the **API gateway**. The gateway checks the JWT and f
 | [`notification-service`](backend/notification-service) | 8085 | In-app notifications, built from receipt scan events | `notification_db` |
 | [`kvitt-events`](backend/kvitt-events) | – | Shared library with the Kafka event contract (not a running service) | – |
 
-The service ports above are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, for their Swagger UIs. ocr-service is never published; only receipt-service calls it, inside the Docker network. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are likewise only published with `compose.dev.yml`:
+The service ports above are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, for their Swagger UIs. receipt-service and ocr-service run two instances each, so their ports are never published (a host port can only belong to one container); ocr-service is only called by receipt-service, only receipt-service calls it, inside the Docker network. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are likewise only published with `compose.dev.yml`:
 
 | Component | Host port | Role |
 |---|---|---|
@@ -79,7 +79,7 @@ The service ports above are only published with [`compose.dev.yml`](backend/Dock
 3. auth-service publishes the matching public key at `/.well-known/jwks.json` (the gateway has no route to it; the services fetch it from `auth-service:8081` on the Docker network). The private key is created on the first start by the one-shot `jwt-keygen` container and kept in the `jwt-keys` volume, which only auth-service mounts. Only auth-service can therefore issue tokens; everyone else can only check them.
 4. The gateway checks the token on every request except `/api/auth/login`, `/api/auth/register` and `/actuator/health`, and answers `401` when it is missing, expired or not signed by auth-service. It forwards valid requests, token included, to `lb://<service-name>`, which Spring Cloud LoadBalancer resolves through Consul. Only the routes in [`GatewayConfig`](backend/api-gateway/src/main/java/com/backend/apigateway/GatewayConfig.java) exist; services registered in Consul are not exposed automatically.
 5. Each service checks the token again itself (signature, expiry, issuer and `userId` claim) and takes the caller's id from the `userId` claim through `@CurrentUserId`. No URL contains a user id: analytics and budget use `/me`. A request that reaches a service without passing the gateway still needs a valid token.
-6. `compose.yml` only publishes the gateway and the Consul UI. [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, also publishes each service's port (for its Swagger UI), the databases and Kafka, for SQL clients and tests. Calling a service on its own port doesn't bypass authentication, because the service checks the token itself.
+6. `compose.yml` only publishes the gateway and the Consul UI. [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, also publishes the port of each service that runs a single instance (for its Swagger UI), the databases and Kafka, for SQL clients and tests. Calling a service on its own port doesn't bypass authentication, because the service checks the token itself.
 
 #### Known limitations
 
@@ -142,19 +142,20 @@ A scan goes `QUEUED` → `PROCESSING` → `READY_FOR_REVIEW` → `SUBMITTED`, or
 kvitt/
 ├── start, stop, rebuild          # Bash scripts that run the whole stack
 ├── frontend/                     # React + Vite single-page app
+│   ├── Dockerfile                # Builds the app and serves it with nginx
 │   └── src/
 │       ├── App.tsx               # Routes and the signed-in user's state
 │       ├── layouts/              # AppLayout: navbar, notification bell, review modal
 │       ├── pages/                # Dashboard, Receipts, Analytics, Budget, Login
 │       ├── components/           # UI components (auth, layout, notifications, receipts)
 │       ├── hooks/                # useNotifications (live updates for the bell)
-│       ├── services/             # API clients, one per backend service
+│       ├── services/             # API clients, one per backend service; config.ts holds the API URL
 │       ├── types/                # TypeScript types for the API's requests and responses
 │       └── utils/                # Image conversion and in-app receipt events
 └── backend/
     ├── .env.example              # Template for backend/.env (GEMINI_API_KEY)
     ├── Docker/
-    │   ├── compose.yml           # Gateway, services, databases, Kafka and Consul
+    │   ├── compose.yml           # Frontend, gateway, services, databases, Kafka and Consul
     │   └── compose.dev.yml       # Also publishes the service, database and Kafka ports
     ├── api-gateway/              # Spring Cloud Gateway: JWT check and routing
     ├── auth-service/             # Accounts, login and token signing
@@ -199,10 +200,23 @@ Each service is a standalone Maven project with its own `pom.xml`, Maven wrapper
 
 ### Prerequisites
 
-- [Docker](https://www.docker.com/) with Docker Compose v2 (Docker Desktop on Windows and macOS)
-- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (required by Vite)
+- [Docker](https://www.docker.com/) with Docker Compose v2.24 or newer (Docker Desktop on Windows and macOS)
+- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (required by Vite), only for the development setup with `./start`
 - A Bash shell for the scripts: any terminal on macOS or Linux, Git Bash or WSL on Windows
 - Java 21, only if you want to run a service outside Docker
+
+### Quick start: everything in Docker
+
+Docker is all you need. From a fresh clone, without `npm install` and without `backend/.env`:
+
+```bash
+cd backend/Docker
+docker compose up --build
+```
+
+This builds and starts the whole app, the frontend included. Open http://localhost:5173 once the gateway is up (see the table under [Start the stack](#3-start-the-stack); the Swagger UIs are only published by the development setup below). Without `backend/.env`, receipts are read with Tesseract only; to use Gemini, see [Gemini API key](#gemini-api-key-optional-but-recommended). Stop it with `Ctrl+C`, or `docker compose down` in `backend/Docker`.
+
+The steps below set up the development environment instead, with the Vite dev server and hot reload, and the database, Kafka and service ports published.
 
 ### 1. Install frontend dependencies
 
@@ -215,7 +229,7 @@ npm install
 
 ### 2. Create `backend/.env`
 
-Docker Compose reads `backend/.env`, so it has to exist even if you don't set anything in it. Create it from the template:
+`backend/.env` is optional: Docker Compose starts without it. Create it from the template if you want to set a variable:
 
 ```bash
 cp backend/.env.example backend/.env
@@ -248,7 +262,7 @@ From the repository root (`./start` checks that the folder is named `kvitt`):
 ./start
 ```
 
-This builds and starts every container in `backend/Docker/compose.yml` together with the database and Kafka ports from `compose.dev.yml`, starts the Vite dev server and then follows the API gateway's logs. `Ctrl+C` stops the dev server and detaches from the logs; the containers keep running.
+This builds and starts every container in `backend/Docker/compose.yml` except the frontend container, together with the database and Kafka ports from `compose.dev.yml`, starts the Vite dev server on port 5173 in its place and then follows the API gateway's logs. `Ctrl+C` stops the dev server and detaches from the logs; the containers keep running.
 
 The first build downloads Maven dependencies and base images, so it takes a few minutes. The gateway only starts once every service has passed its health check and registered with Consul.
 
@@ -257,7 +271,7 @@ The first build downloads Maven dependencies and base images, so it takes a few 
 | Frontend | http://localhost:5173 |
 | API gateway | http://localhost:8080/api |
 | Consul UI | http://localhost:8500 |
-| Swagger UI | [auth](http://localhost:8081/swagger-ui/index.html) · [receipts](http://localhost:8082/swagger-ui/index.html) · [analytics](http://localhost:8083/swagger-ui/index.html) · [budget](http://localhost:8084/swagger-ui/index.html) · [notifications](http://localhost:8085/swagger-ui/index.html) (see below for signing in) |
+| Swagger UI | [auth](http://localhost:8081/swagger-ui/index.html) · [analytics](http://localhost:8083/swagger-ui/index.html) · [budget](http://localhost:8084/swagger-ui/index.html) · [notifications](http://localhost:8085/swagger-ui/index.html) (see below for signing in). receipt-service runs two instances, so its port isn't published |
 
 #### Using Swagger UI
 
@@ -336,7 +350,7 @@ These are the main scenarios to try once the stack is running. Log in at http://
 
 7. **Watch the services run.** *As an operator, I want to see the health of every service and run more instances of a busy one, so that the system keeps up with the load.*
 
-   Open the Consul UI at http://localhost:8500 to see each service and its health check. Scale receipt-service and ocr-service as described in [Rebuild a single service](#rebuild-a-single-service) and upload several receipts: the gateway spreads requests over the receipt-service instances, the scan workers share the topic's 3 partitions, and each worker's call to ocr-service goes to one of its instances.
+   Open the Consul UI at http://localhost:8500 to see each service and its health check. receipt-service and ocr-service already run two instances each (`deploy.replicas` in `compose.yml`), so both show two healthy instances without any extra commands. Upload several receipts: the gateway spreads requests over the receipt-service instances, the scan workers share the topic's 3 partitions, and each worker's call to ocr-service goes to one of its instances. `docker compose logs receipt-service ocr-service` in `backend/Docker` shows which instance handled what. To run more instances, see [Rebuild a single service](#rebuild-a-single-service).
 
 ## Development
 
@@ -350,10 +364,10 @@ docker compose up -d --build receipt-service
 docker compose logs -f receipt-service
 ```
 
-The service containers have no fixed names (`docker-receipt-service-1` and so on), so use `docker compose logs` in `backend/Docker` rather than `docker logs`. That also lets you run several instances of a service, which the gateway load-balances across through Consul. A host port can only belong to one container, so scale with `compose.yml` on its own, without `compose.dev.yml` and its fixed service ports:
+The service containers have no fixed names (`docker-receipt-service-1` and so on), so use `docker compose logs` in `backend/Docker` rather than `docker logs`. That also lets you run several instances of a service, which the gateway load-balances across through Consul. receipt-service and ocr-service run two instances by default (`deploy.replicas` in `compose.yml`); `--scale` overrides that. A host port can only belong to one container, so to scale the other services, use `compose.yml` on its own, without `compose.dev.yml` and its fixed service ports:
 
 ```bash
-docker compose --env-file ../.env up -d --scale receipt-service=3 --scale ocr-service=2
+docker compose up -d --scale receipt-service=3 --scale ocr-service=3
 ```
 
 Don't scale budget-service above one instance yet: every instance runs the monthly budget history job, and they would collide.
@@ -385,7 +399,7 @@ You can call the local instance directly on its port. Once it has registered wit
 
 ### Frontend
 
-The frontend talks to the gateway at `http://localhost:8080/api`, set as `API_URL` at the top of each file in `frontend/src/services/`. The gateway's CORS configuration accepts any `http://localhost:*` origin. When the token expires, the app logs out and shows the login page.
+The frontend talks to the gateway at `http://localhost:8080/api`, set once as `API_URL` in [`frontend/src/services/config.ts`](frontend/src/services/config.ts). To point it elsewhere, set `VITE_API_URL` in `frontend/.env.local` for `npm run dev`, or pass it as a build argument to the frontend image; Vite fixes the value when the app is built. In Docker, nginx serves the built app on port 5173 (`frontend/Dockerfile`). The gateway's CORS configuration accepts any `http://localhost:*` origin. When the token expires, the app logs out and shows the login page.
 
 ```bash
 cd frontend
@@ -505,7 +519,7 @@ Everything runs with development defaults, and all credentials in the repository
 - **Token signing key:** created automatically in the `jwt-keys` volume on the first start, and only mounted into auth-service. To rotate it, run `docker compose down`, then `docker volume rm docker_jwt-keys`, then start again; everyone has to log in again. `docker compose down -v` (and `./rebuild`) deletes it too.
 - **`JWT_EXPIRATION`:** the token lifetime in milliseconds, `3600000` (one hour) by default.
 - **`JWT_JWK_SET_URI`** and **`JWT_ISSUER`:** where the gateway and services fetch the public key, and the issuer they require. Docker sets the URI to `http://auth-service:8081/.well-known/jwks.json`; outside Docker it defaults to `localhost:8081`.
-- **`GEMINI_API_KEY`** (optional, but recommended) goes in `backend/.env` (see [`backend/.env.example`](backend/.env.example)); ocr-service reads it from there. Without it, receipts are read with Tesseract only. See [Gemini API key](#gemini-api-key-optional-but-recommended).
+- **`GEMINI_API_KEY`** (optional, but recommended) goes in the optional file `backend/.env` (see [`backend/.env.example`](backend/.env.example)); ocr-service reads it from there. Without it, receipts are read with Tesseract only. See [Gemini API key](#gemini-api-key-optional-but-recommended).
 - Database credentials and the Kafka and Consul hosts are environment variables in [`backend/Docker/compose.yml`](backend/Docker/compose.yml).
 - The Spring profile `kafka` turns on the Kafka producer and consumers. Docker sets it for receipt-, analytics-, budget- and notification-service. receipt-service and analytics-service also have a `local` profile that switches Kafka off entirely.
 

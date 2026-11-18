@@ -34,10 +34,6 @@ services:
     ports:
       - "8081:8081"
 
-  receipt-service:
-    ports:
-      - "8082:8082"
-
   analytics-service:
     ports:
       - "8083:8083"

@@ -1,7 +1,6 @@
 import type { Receipt } from "../types/receipt";
 import type { ReceiptScan, ScanStatus } from "../types/scan";
-
-const API_URL = "http://localhost:8080/api";
+import { API_URL } from "./config";
 
 interface CreateReceiptItem {
   name: string;
