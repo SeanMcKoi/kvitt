@@ -23,14 +23,15 @@ flowchart TB
     gw["API gateway<br/>:8080"]
     consul[("Consul<br/>:8500")]
 
-    ui -->|"REST + JWT"| gw
+    ui -->|"sync: REST + JWT"| gw
     gw -.->|"service lookup"| consul
 
-    gw -->|"/api/auth/**"| auth["auth-service<br/>:8081"]
-    gw -->|"/api/receipts/**"| receipt["receipt-service<br/>:8082"]
-    gw -->|"/api/analytics/**"| analytics["analytics-service<br/>:8083"]
-    gw -->|"/api/budget/**"| budget["budget-service<br/>:8084"]
-    gw -->|"/api/notifications/**"| notification["notification-service<br/>:8085"]
+    gw -->|"sync: /api/auth/**"| auth["auth-service<br/>:8081"]
+    gw -->|"sync: /api/receipts/**"| receipt["receipt-service<br/>:8082"]
+    gw -->|"sync: /api/analytics/**"| analytics["analytics-service<br/>:8083"]
+    gw -->|"sync: /api/budget/**"| budget["budget-service<br/>:8084"]
+    gw -->|"sync: /api/notifications/**"| notification["notification-service<br/>:8085"]
+    receipt ==>|"sync: POST /api/ocr"| ocr["ocr-service<br/>:8086"]
 
     auth --- authdb[("auth_db")]
     receipt --- receiptdb[("receipt_db")]
@@ -38,13 +39,15 @@ flowchart TB
     budget --- budgetdb[("budget_db")]
     notification --- notificationdb[("notification_db")]
 
-    receipt -->|"publishes"| kafka{{"Kafka<br/>receipt-events"}}
-    kafka --> analytics
-    kafka --> budget
-    receipt -->|"publishes"| scankafka{{"Kafka<br/>receipt-scan-events"}}
-    scankafka --> notification
+    receipt -->|"async: publishes"| kafka{{"Kafka<br/>receipt-events"}}
+    kafka -->|"async"| analytics
+    kafka -->|"async"| budget
+    receipt -->|"async: publishes"| scankafka{{"Kafka<br/>receipt-scan-events"}}
+    scankafka -->|"async"| notification
     notification -.->|"SSE: changed"| ui
 ```
+
+Edges marked **sync** are REST calls where the caller waits for the answer; edges marked **async** go through Kafka, so the publisher doesn't wait for or know about its consumers. The thick edge is the one synchronous call between two backend services: receipt-service's scan workers send each image to **ocr-service** and wait for the parsed draft. The services also fetch auth-service's public key over REST to check tokens (not drawn).
 
 The frontend only talks to the **API gateway**. The gateway checks the JWT and forwards each request to the right service, which it looks up in **Consul**; every service registers itself there on startup and checks the token again itself. Each service has its own **PostgreSQL** database. When a receipt is created, changed or deleted, receipt-service publishes an event to **Kafka**, and analytics-service and budget-service keep their own copy of the data up to date from that stream.
 
@@ -54,13 +57,14 @@ The frontend only talks to the **API gateway**. The gateway checks the JWT and f
 |---|---|---|---|
 | [`api-gateway`](backend/api-gateway) | 8080 | Entry point for the frontend: validates JWTs, routes `/api/**` to the services, handles CORS | – |
 | [`auth-service`](backend/auth-service) | 8081 | Registration, login, issuing RS256 JWTs and publishing their public key | `auth_db` |
-| [`receipt-service`](backend/receipt-service) | 8082 | Receipt CRUD and OCR; publishes receipt events | `receipt_db` |
+| [`receipt-service`](backend/receipt-service) | 8082 | Receipt CRUD, receipt scans and item categories; calls ocr-service; publishes receipt events | `receipt_db` |
+| [`ocr-service`](backend/ocr-service) | 8086 | Reads receipt images with Gemini or Tesseract and parses them into a draft. Internal only: no gateway route | – |
 | [`analytics-service`](backend/analytics-service) | 8083 | Spending statistics, built from receipt events | `analytics_db` |
 | [`budget-service`](backend/budget-service) | 8084 | Budgets, fixed expenses and monthly history | `budget_db` |
 | [`notification-service`](backend/notification-service) | 8085 | In-app notifications, built from receipt scan events | `notification_db` |
 | [`kvitt-events`](backend/kvitt-events) | – | Shared library with the Kafka event contract (not a running service) | – |
 
-The service ports above are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, for their Swagger UIs. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are likewise only published with `compose.dev.yml`:
+The service ports above are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, for their Swagger UIs. ocr-service is never published; only receipt-service calls it, inside the Docker network. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are likewise only published with `compose.dev.yml`:
 
 | Component | Host port | Role |
 |---|---|---|
@@ -109,12 +113,12 @@ Analytics and budget numbers are therefore updated shortly after a receipt is sa
 OCR takes a few seconds, so uploads are scanned in the background:
 
 1. `POST /api/receipts/scan` saves the image as a **scan** (`receipt_scans`) and answers `202` straight away.
-2. Scan workers in receipt-service pick the request up from the `receipt-scan-requests` topic and run OCR. More receipt-service instances means more OCR capacity, up to the topic's 3 partitions.
-3. The parsed draft is stored on the scan, and a `ReceiptScanEvent` is published to `receipt-scan-events`. Nothing is saved as a receipt yet.
+2. Scan workers in receipt-service pick the request up from the `receipt-scan-requests` topic and send the image to ocr-service with a synchronous `POST /api/ocr`, looked up in Consul as `http://ocr-service`. The worker waits up to two minutes for the parsed draft. More ocr-service instances means more OCR capacity; more receipt-service instances means more workers, up to the topic's 3 partitions.
+3. receipt-service gives each item a category, stores the draft on the scan, and a `ReceiptScanEvent` is published to `receipt-scan-events`. Nothing is saved as a receipt yet.
 4. notification-service turns the event into a notification and pushes it to the browser over Server-Sent Events, with polling as a fallback.
 5. Clicking the notification opens the draft in the receipt editor. **Confirm & Save** submits the scan, which creates the receipt exactly once.
 
-A scan goes `QUEUED` → `PROCESSING` → `READY_FOR_REVIEW` → `SUBMITTED`, or ends up `FAILED` (it can be retried) or `DISCARDED`. A sweep re-queues scans whose worker died, so a restart doesn't lose them. Without the `kafka` profile, scans run on a local thread pool instead.
+A scan goes `QUEUED` → `PROCESSING` → `READY_FOR_REVIEW` → `SUBMITTED`, or ends up `FAILED` (it can be retried) or `DISCARDED`. If ocr-service answers `422`, the image holds no readable receipt; if it is down or too slow, the call fails. Either way the scan becomes `FAILED`, and the user can retry it. A sweep re-queues scans whose worker died, so a restart doesn't lose them. Without the `kafka` profile, scans run on a local thread pool instead.
 
 ### Reliable delivery
 
@@ -128,7 +132,8 @@ A scan goes `QUEUED` → `PROCESSING` → `READY_FOR_REVIEW` → `SUBMITTED`, or
 - **Backend:** Java 21 and Maven; Spring Boot 4.1 with Spring Web, Spring Data JPA / Hibernate and Flyway; Spring for Apache Kafka; Spring Cloud Consul for service discovery; springdoc-openapi for Swagger UI; Lombok
 - **Gateway:** Spring Cloud Gateway (reactive, on Spring Boot 3.4) with Spring Security's OAuth2 resource server for JWT validation
 - **Auth:** Spring Security with BCrypt password hashing and jjwt for issuing RS256 tokens; every service validates them with Spring Security's OAuth2 resource server
-- **OCR:** Tess4J / Tesseract with Norwegian language data
+- **OCR (ocr-service):** Google Gemini through the Gen AI SDK, with Tess4J / Tesseract and Norwegian language data as the fallback
+- **Service-to-service calls:** Spring `RestClient` with Spring Cloud LoadBalancer, which finds the instances in Consul
 - **Infrastructure:** Docker Compose, PostgreSQL 17, Apache Kafka 4.1, HashiCorp Consul 1.18
 
 ## Project structure
@@ -153,9 +158,10 @@ kvitt/
     │   └── compose.dev.yml       # Also publishes the service, database and Kafka ports
     ├── api-gateway/              # Spring Cloud Gateway: JWT check and routing
     ├── auth-service/             # Accounts, login and token signing
-    ├── receipt-service/          # Receipts, OCR and scanning; owns the receipt data
+    ├── receipt-service/          # Receipts, scanning and item categories; owns the receipt data
     │   ├── scripts/              # Generates the mock receipts below
     │   └── src/test/resources/mock-receipts/  # Ready-made receipt images to upload
+    ├── ocr-service/              # Reads receipt images (Gemini or Tesseract) for receipt-service
     ├── analytics-service/        # Spending statistics, built from receipt events
     ├── budget-service/           # Budgets, fixed expenses and monthly history
     ├── notification-service/     # In-app notifications and the live SSE stream
@@ -171,11 +177,12 @@ Each service is a standalone Maven project with its own `pom.xml`, Maven wrapper
 
 #### Backend
 
-- **Microservices split by business area.** Accounts, receipts, analytics, budgets and notifications change for different reasons and have different load: OCR is heavy, while analytics and budgets are mostly reads. As separate services they can be built, deployed, scaled and fail independently. More receipt-service instances means more OCR capacity, for example, without touching the rest. The project started as a monolith (`kvitt-monolith`) and was split up from there.
+- **Microservices split by business area.** Accounts, receipts, analytics, budgets and notifications change for different reasons and have different load: OCR is heavy, while analytics and budgets are mostly reads. As separate services they can be built, deployed, scaled and fail independently. More ocr-service instances means more OCR capacity, for example, without touching the rest. The project started as a monolith (`kvitt-monolith`) and was split up from there.
 - **A database per service.** No service reads another's tables, so each one can change its schema without breaking the others. The cost is that data is duplicated: analytics and budget keep their own copy of what they need from receipts.
-- **Events instead of service-to-service calls.** receipt-service publishes what happened to Kafka, and the other services update their copy from that. Showing analytics or a budget therefore never depends on receipt-service being up, at the cost of the numbers being updated a moment after a receipt is saved instead of instantly. The outbox pattern ensures an event is never lost when Kafka is down (see [Reliable delivery](#reliable-delivery)).
+- **Events for data that changed.** receipt-service publishes what happened to Kafka, and the other services update their copy from that. Showing analytics or a budget therefore never depends on receipt-service being up, at the cost of the numbers being updated a moment after a receipt is saved instead of instantly. The outbox pattern ensures an event is never lost when Kafka is down (see [Reliable delivery](#reliable-delivery)).
 - **One entry point.** The frontend only knows the gateway, so services can move, restart or run as several instances without the frontend noticing. Consul tells the gateway where each service is and whether it is healthy.
 - **Tokens signed with a private key (RS256).** Only auth-service holds the private key, so only it can issue tokens. Every other service verifies tokens with the public key, without calling auth-service on each request and without sharing a secret.
+- **OCR as its own service, called synchronously.** Reading a receipt is heavy on CPU, and the OCR engine has already changed once (Tesseract, then Gemini with Tesseract as the fallback). In its own service it can be scaled and replaced without touching receipt-service, which owns the receipts. The call is synchronous because the scan worker can't continue without the draft: it is a question that needs an answer, not news that other services react to. The cost is that scanning depends on ocr-service being up; if it isn't, the scan fails and the user can retry it. ocr-service only parses images and keeps no data, so it has no database. It doesn't check tokens either: the call comes from a background worker that has no user token, ocr-service has no gateway route, and its port is never published.
 - **Background scanning.** OCR takes seconds, so uploads return at once and are processed from a Kafka queue. The user can keep working, and a restart doesn't lose a scan in progress.
 - **Standalone Maven projects with a shared contract.** Each service builds on its own. The only shared code is `kvitt-events`, the event classes, so producers and consumers agree on the message format without depending on each other's code.
 
@@ -218,7 +225,7 @@ Check [`backend/.env.example`](backend/.env.example) for reference: it lists eve
 
 #### Gemini API key (optional, but recommended)
 
-receipt-service reads receipts in two ways:
+ocr-service reads receipts in two ways:
 
 - **With a key:** Google Gemini reads the photo. It handles crumpled receipts, busy backgrounds and unusual layouts much better, and gets the line items right far more often.
 - **Without a key:** local Tesseract OCR with regex parsers is used. It works offline and costs nothing, but expect to correct more by hand.
@@ -231,7 +238,7 @@ To use Gemini, create a free key at [Google AI Studio](https://aistudio.google.c
 GEMINI_API_KEY=your-key-here
 ```
 
-Leave the value empty to use Tesseract only. `backend/.env` is ignored by Git, so the key isn't committed. After changing it, restart receipt-service with `./start`.
+Leave the value empty to use Tesseract only. `backend/.env` is ignored by Git, so the key isn't committed. After changing it, restart ocr-service with `./start`.
 
 ### 3. Start the stack
 
@@ -329,7 +336,7 @@ These are the main scenarios to try once the stack is running. Log in at http://
 
 7. **Watch the services run.** *As an operator, I want to see the health of every service and run more instances of a busy one, so that the system keeps up with the load.*
 
-   Open the Consul UI at http://localhost:8500 to see each service and its health check. Scale receipt-service as described in [Rebuild a single service](#rebuild-a-single-service) and upload several receipts: the gateway spreads requests over the instances, and the scan workers share the topic's 3 partitions.
+   Open the Consul UI at http://localhost:8500 to see each service and its health check. Scale receipt-service and ocr-service as described in [Rebuild a single service](#rebuild-a-single-service) and upload several receipts: the gateway spreads requests over the receipt-service instances, the scan workers share the topic's 3 partitions, and each worker's call to ocr-service goes to one of its instances.
 
 ## Development
 
@@ -346,7 +353,7 @@ docker compose logs -f receipt-service
 The service containers have no fixed names (`docker-receipt-service-1` and so on), so use `docker compose logs` in `backend/Docker` rather than `docker logs`. That also lets you run several instances of a service, which the gateway load-balances across through Consul. A host port can only belong to one container, so scale with `compose.yml` on its own, without `compose.dev.yml` and its fixed service ports:
 
 ```bash
-docker compose --env-file ../.env up -d --scale receipt-service=3
+docker compose --env-file ../.env up -d --scale receipt-service=3 --scale ocr-service=2
 ```
 
 Don't scale budget-service above one instance yet: every instance runs the monthly budget history job, and they would collide.
@@ -374,7 +381,7 @@ Then:
 2. Stop the container you are replacing, for example `docker compose stop budget-service` in `backend/Docker`.
 3. Run the service with the Spring profile `kafka` (`SPRING_PROFILES_ACTIVE=kafka`) so it connects to Kafka on `localhost:29092`. Without it, receipt-service only logs its events (`[LOCAL-MOCK]`), and analytics-, budget- and notification-service don't consume any (so scanned receipts never produce a notification).
 
-You can call the local instance directly on its port. Once it has registered with Consul, the gateway sends requests to it too, provided the containers can reach your machine; a passing health check in the Consul UI confirms that. To use OCR outside Docker, point `kvitt.ocr.tessdata-path` at `backend/receipt-service/src/main/resources/tessdata`.
+You can call the local instance directly on its port. Once it has registered with Consul, the gateway sends requests to it too, provided the containers can reach your machine; a passing health check in the Consul UI confirms that. receipt-service finds ocr-service through Consul, and the address a container registers there can't be reached from your machine. So when you run receipt-service from the IDE, run ocr-service from the IDE too, and point its `kvitt.ocr.tessdata-path` at `backend/ocr-service/src/main/resources/tessdata`.
 
 ### Frontend
 
@@ -498,7 +505,7 @@ Everything runs with development defaults, and all credentials in the repository
 - **Token signing key:** created automatically in the `jwt-keys` volume on the first start, and only mounted into auth-service. To rotate it, run `docker compose down`, then `docker volume rm docker_jwt-keys`, then start again; everyone has to log in again. `docker compose down -v` (and `./rebuild`) deletes it too.
 - **`JWT_EXPIRATION`:** the token lifetime in milliseconds, `3600000` (one hour) by default.
 - **`JWT_JWK_SET_URI`** and **`JWT_ISSUER`:** where the gateway and services fetch the public key, and the issuer they require. Docker sets the URI to `http://auth-service:8081/.well-known/jwks.json`; outside Docker it defaults to `localhost:8081`.
-- **`GEMINI_API_KEY`** (optional, but recommended) goes in `backend/.env` (see [`backend/.env.example`](backend/.env.example)); receipt-service reads it from there. Without it, receipts are read with Tesseract only. See [Gemini API key](#gemini-api-key-optional-but-recommended).
+- **`GEMINI_API_KEY`** (optional, but recommended) goes in `backend/.env` (see [`backend/.env.example`](backend/.env.example)); ocr-service reads it from there. Without it, receipts are read with Tesseract only. See [Gemini API key](#gemini-api-key-optional-but-recommended).
 - Database credentials and the Kafka and Consul hosts are environment variables in [`backend/Docker/compose.yml`](backend/Docker/compose.yml).
 - The Spring profile `kafka` turns on the Kafka producer and consumers. Docker sets it for receipt-, analytics-, budget- and notification-service. receipt-service and analytics-service also have a `local` profile that switches Kafka off entirely.
 
@@ -539,7 +546,8 @@ Everything runs with development defaults, and all credentials in the repository
   ```
 
   To send a set-aside event again once the cause is fixed, clear `failed_at`: `UPDATE outbox_events SET failed_at = NULL, attempts = 0 WHERE id = <id>`.
-- **OCR misreads a receipt:** receipt-service logs the raw Tesseract output for every scanned image (`docker compose logs receipt-service` in `backend/Docker`), which helps when tuning the parsers in `backend/receipt-service/src/main/java/com/backend/receiptservice/ocr/parser`.
+- **OCR misreads a receipt:** ocr-service logs the raw Tesseract output for every scanned image (`docker compose logs ocr-service` in `backend/Docker`), which helps when tuning the parsers in `backend/ocr-service/src/main/java/com/backend/ocrservice/ocr/parser`.
+- **A scan fails at once:** check that ocr-service is healthy in the Consul UI. receipt-service logs `Receipt scan … failed` with the cause, for example `No instances available for ocr-service`.
 - **Check the gateway's routes:** they are defined in [`GatewayConfig`](backend/api-gateway/src/main/java/com/backend/apigateway/GatewayConfig.java). The actuator's route listing is switched off, so it doesn't reveal the routes to everyone.
 
 ## Team contributions

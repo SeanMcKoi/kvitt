@@ -2,9 +2,10 @@ package com.backend.receiptservice.scan;
 
 import com.backend.kvitt.events.ReceiptScanEventTypes;
 import com.backend.receiptservice.events.EventSender;
-import com.backend.receiptservice.ocr.OcrService;
+import com.backend.receiptservice.ocr.ItemCategorizer;
+import com.backend.receiptservice.ocr.OcrClient;
+import com.backend.receiptservice.ocr.OcrResponse;
 import com.backend.receiptservice.ocr.ReceiptParsingException;
-import com.backend.receiptservice.ocr.model.OcrResponse;
 import com.backend.receiptservice.receipt.Receipt;
 import com.backend.receiptservice.receipt.ReceiptService;
 import lombok.extern.slf4j.Slf4j;
@@ -46,7 +47,8 @@ public class ReceiptScanService {
 
     private static final String UNKNOWN_STORE = "Ukjent Butikk";
 
-    private final OcrService ocrService;
+    private final OcrClient ocrClient;
+    private final ItemCategorizer categorizer;
     private final EventSender eventSender;
     private final ReceiptScanRepository scanRepository;
     private final ReceiptScanImageRepository imageRepository;
@@ -57,7 +59,8 @@ public class ReceiptScanService {
     private final int maxAttempts;
 
     public ReceiptScanService(
-            OcrService ocrService,
+            OcrClient ocrClient,
+            ItemCategorizer categorizer,
             EventSender eventSender,
             ReceiptScanRepository scanRepository,
             ReceiptScanImageRepository imageRepository,
@@ -67,7 +70,8 @@ public class ReceiptScanService {
             @Value("${kvitt.scan.request-timeout:5m}") Duration requestTimeout,
             @Value("${kvitt.scan.max-attempts:3}") int maxAttempts
     ) {
-        this.ocrService = ocrService;
+        this.ocrClient = ocrClient;
+        this.categorizer = categorizer;
         this.eventSender = eventSender;
         this.scanRepository = scanRepository;
         this.imageRepository = imageRepository;
@@ -128,7 +132,7 @@ public class ReceiptScanService {
             ReceiptScanImage image = imageRepository.findById(scanId)
                     .orElseThrow(() -> new IllegalStateException("Image is missing"));
 
-            OcrResponse result = ocrService.extractText(image.getData(), scan.getContentType());
+            OcrResponse result = ocrClient.read(image.getData(), scan.getContentType());
 
             finishProcessing(scanId, ReceiptScanEventTypes.COMPLETED, s -> applyDraft(s, result));
 
@@ -161,10 +165,10 @@ public class ReceiptScanService {
 
         if (result.items() != null) {
             result.items().forEach(item -> items.add(new ScanDraftItem(
-                    item.getName(),
-                    item.getQuantity(),
-                    item.getPrice(),
-                    item.getCategory()
+                    item.name(),
+                    item.quantity(),
+                    item.price(),
+                    categorizer.categorize(item.name())
             )));
         }
 
