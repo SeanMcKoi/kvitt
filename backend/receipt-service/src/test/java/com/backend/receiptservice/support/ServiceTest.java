@@ -1,7 +1,7 @@
 package com.backend.receiptservice.support;
 
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ContextConfiguration;
+import org.springframework.context.annotation.Import;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -16,6 +16,6 @@ import java.lang.annotation.Target;
         "spring.cloud.consul.discovery.enabled=false",
         "spring.jpa.show-sql=false"
 })
-@ContextConfiguration(initializers = EmbeddedDatabase.Initializer.class)
+@Import(TestDatabase.class)
 public @interface ServiceTest {
 }

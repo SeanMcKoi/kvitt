@@ -1,6 +1,7 @@
 package com.backend.authservice.support;
 
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 
 import java.lang.annotation.ElementType;
@@ -16,6 +17,7 @@ import java.lang.annotation.Target;
         "spring.cloud.consul.discovery.enabled=false",
         "spring.jpa.show-sql=false"
 })
-@ContextConfiguration(initializers = {EmbeddedDatabase.Initializer.class, SigningKeyInitializer.class})
+@Import(TestDatabase.class)
+@ContextConfiguration(initializers = SigningKeyInitializer.class)
 public @interface ServiceTest {
 }
