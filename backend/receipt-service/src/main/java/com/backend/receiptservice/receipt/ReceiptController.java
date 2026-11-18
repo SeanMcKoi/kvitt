@@ -1,6 +1,5 @@
 package com.backend.receiptservice.receipt;
 
-import com.backend.receiptservice.ocr.parser.Merchants;
 import com.backend.receiptservice.receipt.dto.ReceiptCreateDto;
 import com.backend.receiptservice.scan.ReceiptScan;
 import com.backend.receiptservice.scan.ReceiptScanService;

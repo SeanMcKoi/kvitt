@@ -127,15 +127,14 @@ services:
     build:
       context: ..
       dockerfile: receipt-service/Dockerfile
-    # Don't also set GEMINI_API_KEY under environment: a blank value there overrides this file
-    env_file:
-      - ../.env
     depends_on:
       consul:
         condition: service_healthy
       receipt-db:
         condition: service_healthy
       kafka:
+        condition: service_healthy
+      ocr-service:
         condition: service_healthy
     environment:
       CONSUL_HOST: kvitt-consul
@@ -150,6 +149,25 @@ services:
       JWT_JWK_SET_URI: http://auth-service:8081/.well-known/jwks.json
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health > /dev/null || exit 1" ]
+      interval: *service-health-interval
+      timeout: *service-health-timeout
+      retries: *service-health-retries
+      start_period: *service-health-start
+
+  ocr-service:
+    build:
+      context: ..
+      dockerfile: ocr-service/Dockerfile
+    # Don't also set GEMINI_API_KEY under environment: a blank value there overrides this file
+    env_file:
+      - ../.env
+    depends_on:
+      consul:
+        condition: service_healthy
+    environment:
+      CONSUL_HOST: kvitt-consul
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8086/actuator/health > /dev/null || exit 1" ]
       interval: *service-health-interval
       timeout: *service-health-timeout
       retries: *service-health-retries

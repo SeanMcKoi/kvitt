@@ -27,6 +27,7 @@ jobs:
           - auth-service
           - budget-service
           - notification-service
+          - ocr-service
           - receipt-service
 
     defaults:

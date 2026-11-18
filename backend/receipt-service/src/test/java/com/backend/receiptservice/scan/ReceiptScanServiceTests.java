@@ -2,10 +2,10 @@ package com.backend.receiptservice.scan;
 
 import com.backend.kvitt.events.ReceiptScanEventTypes;
 import com.backend.receiptservice.events.EventSender;
-import com.backend.receiptservice.ocr.OcrService;
-import com.backend.receiptservice.ocr.model.OcrResponse;
+import com.backend.receiptservice.ocr.ItemCategorizer;
+import com.backend.receiptservice.ocr.OcrClient;
+import com.backend.receiptservice.ocr.OcrResponse;
 import com.backend.receiptservice.receipt.Receipt;
-import com.backend.receiptservice.receipt.ReceiptItem;
 import com.backend.receiptservice.receipt.ReceiptService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -25,14 +25,15 @@ import static org.mockito.Mockito.*;
 
 class ReceiptScanServiceTests {
 
-    private final OcrService ocrService = mock(OcrService.class);
+    private final OcrClient ocrClient = mock(OcrClient.class);
     private final EventSender eventSender = mock(EventSender.class);
     private final ReceiptScanRepository scanRepository = mock(ReceiptScanRepository.class);
     private final ReceiptScanImageRepository imageRepository = mock(ReceiptScanImageRepository.class);
     private final ReceiptService receiptService = mock(ReceiptService.class);
 
     private final ReceiptScanService service = new ReceiptScanService(
-            ocrService,
+            ocrClient,
+            new ItemCategorizer(),
             eventSender,
             scanRepository,
             imageRepository,
@@ -61,7 +62,7 @@ class ReceiptScanServiceTests {
         verify(imageRepository).save(any(ReceiptScanImage.class));
         verify(eventSender).requestReceiptScan(scan.getId(), 1L);
         // OCR runs later, in the worker, not in the upload request
-        verifyNoInteractions(ocrService);
+        verifyNoInteractions(ocrClient);
     }
 
     @Test
@@ -75,12 +76,9 @@ class ReceiptScanServiceTests {
         when(imageRepository.findById("scan-1"))
                 .thenReturn(Optional.of(new ReceiptScanImage("scan-1", new byte[]{1})));
 
-        ReceiptItem item = new ReceiptItem();
-        item.setName("Melk");
-        item.setQuantity(BigDecimal.ONE);
-        item.setPrice(new BigDecimal("24.90"));
+        OcrResponse.Item item = new OcrResponse.Item("Melk", BigDecimal.ONE, new BigDecimal("24.90"));
 
-        when(ocrService.extractText(any(byte[].class), eq("image/jpeg")))
+        when(ocrClient.read(any(byte[].class), eq("image/jpeg")))
                 .thenReturn(new OcrResponse("REMA 1000", null, null, new BigDecimal("24.90"),
                         List.of(item), "raw", List.of()));
 
@@ -89,6 +87,7 @@ class ReceiptScanServiceTests {
         assertEquals(ScanStatus.READY_FOR_REVIEW, scan.getStatus());
         assertEquals("REMA 1000", scan.getStoreName());
         assertEquals(1, scan.getDraftItems().size());
+        assertEquals("DAIRY_AND_EGGS", scan.getDraftItems().get(0).getCategory());
         verify(eventSender).publishReceiptScanEvent(scan, ReceiptScanEventTypes.COMPLETED);
     }
 
@@ -98,7 +97,7 @@ class ReceiptScanServiceTests {
 
         service.process("scan-1");
 
-        verify(ocrService, never()).extractText(any(byte[].class), any());
+        verify(ocrClient, never()).read(any(byte[].class), any());
         verifyNoInteractions(eventSender);
     }
 
@@ -109,7 +108,7 @@ class ReceiptScanServiceTests {
         when(scanRepository.claim(any(), any(), any(), any())).thenReturn(1);
         when(imageRepository.findById("scan-1"))
                 .thenReturn(Optional.of(new ReceiptScanImage("scan-1", new byte[]{1})));
-        when(ocrService.extractText(any(byte[].class), any()))
+        when(ocrClient.read(any(byte[].class), any()))
                 .thenReturn(new OcrResponse("KIWI", null, null, null, List.of(), "raw", List.of()));
 
         // The user discards the scan while OCR is running

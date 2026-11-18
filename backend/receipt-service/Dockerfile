@@ -13,16 +13,6 @@ RUN mvn -B -f receipt-service/pom.xml clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
 
-RUN apk add --no-cache \
-    tesseract-ocr \
-    tesseract-ocr-data-eng \
-    tesseract-ocr-data-nor
-
-ENV TESSDATA_PREFIX=/usr/share/tessdata
-
-# Tesseract's OpenMP threads crawl inside the JVM (about 10x slower than the CLI per page)
-ENV OMP_THREAD_LIMIT=1
-
 WORKDIR /app
 
 COPY --from=build \

@@ -23,7 +23,6 @@
         <java.version>21</java.version>
         <spring-cloud.version>2025.1.3</spring-cloud.version>
         <springdoc.version>3.1.0</springdoc.version>
-        <tess4j.version>5.20.0</tess4j.version>
     </properties>
 
     <!-- Spring Cloud BOM for Consul Discovery & Config -->
@@ -40,13 +39,6 @@
     </dependencyManagement>
 
     <dependencies>
-
-        <!-- Official Google Gen AI SDK -->
-        <dependency>
-            <groupId>com.google.genai</groupId>
-            <artifactId>google-genai</artifactId>
-            <version>1.76.0</version>
-        </dependency>
 
         <!-- Consul Discovery & Config -->
         <dependency>
@@ -108,13 +100,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-kafka</artifactId>
-        </dependency>
-
-        <!-- OCR -->
-        <dependency>
-            <groupId>net.sourceforge.tess4j</groupId>
-            <artifactId>tess4j</artifactId>
-            <version>${tess4j.version}</version>
         </dependency>
 
         <!-- Swagger / OpenAPI -->
