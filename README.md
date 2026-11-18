@@ -1,6 +1,6 @@
 <img src="frontend/public/logo.png" width="80" valign="middle">
 
-# Kvitt — Receipt Management Application
+# Kvitt - Receipt Management Application
 
 Kvitt turns photos of receipts into structured spending data. Upload a receipt, let OCR read the store, date and line items, correct anything it got wrong, and track your spending against a monthly budget.
 
@@ -556,6 +556,6 @@ We split the work by service: each of us owned the services we built end to end,
 
 | Member | GitHub | Responsibilities |
 |---|---|---|
-| Sean Hansen | [SeanMcKoi](https://github.com/SeanMcKoi) | The first monolith and the React frontend; receipt-service, with Tesseract OCR, the receipt parsers, Gemini reading, item categories and HEIC conversion; auth-service, with registration and RS256 tokens; the API gateway, Consul discovery, health checks and load balancing; background scanning with the transactional outbox and dead-letter topics; notification-service with live updates; Swagger sign-in; much of the Docker setup and of this README |
-| Isac Rahman | [IsacRahman](https://github.com/IsacRahman) | Budgets, first in the monolith and then as budget-service: the monthly budget, fixed expenses and monthly history; JWT validation in the gateway; editing receipts before and after saving, with the store dropdown; receipt search and date filters; entertainment and electricity expenses |
-| Ole Bekkevold | [smaddicted](https://github.com/smaddicted) | analytics-service and the Analytics page: receipt snapshots built from events, the analytics and insights endpoints, period filters and comparison, drill-down, charts, the spending calendar, price history and the forecast; the Kafka broker, the receipt event flow and the shared `kvitt-events` contract; budget-service as a Kafka consumer; Tesseract tuning for photographed receipts and the mock receipts; the README rewrite for the microservice version |
+| Sean Hansen | [SeanMcKoi](https://github.com/SeanMcKoi) | - The first monolith and the React frontend<br> - receipt-service, with Tesseract OCR, the receipt parsers, Gemini reading, item categories and HEIC conversion<br> - auth-service, with registration and RS256 tokens<br> - The API gateway, Consul discovery, health checks and load balancing<br> - Background scanning with the transactional outbox and dead-letter topics<br> - notification-service with live updates<br> - Swagger sign-in<br> - Much of the Docker setup |
+| Isac Rahman | [IsacRahman](https://github.com/IsacRahman) | - Budgets, first in the monolith and then as budget-service: the monthly budget, fixed expenses and monthly history<br> - JWT validation in the gateway<br> - Editing receipts before and after saving, with the store dropdown<br> - Receipt search and date filters<br> - Entertainment and electricity expenses |
+| Ole Bekkevold | [smaddicted](https://github.com/smaddicted) | - analytics-service and the Analytics page: receipt snapshots built from events, the analytics and insights endpoints, period filters and comparison, drill-down, charts, the spending calendar, price history and the forecast<br> - The Kafka broker, the receipt event flow and the shared `kvitt-events` contract<br> - budget-service as a Kafka consumer<br> - Tesseract tuning for photographed receipts and the mock receipts<br> - The README rewrite for the microservice version |
