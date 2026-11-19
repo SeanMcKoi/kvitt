@@ -368,7 +368,7 @@ docker compose up -d --build receipt-service
 docker compose logs -f receipt-service
 ```
 
-The service containers have no fixed names (`docker-receipt-service-1` and so on), so use `docker compose logs` in `backend/Docker` rather than `docker logs`. That also lets you run several instances of a service, which the gateway load-balances across through Consul. receipt-service and ocr-service run two instances by default (`deploy.replicas` in `compose.yml`); `--scale` overrides that. A host port can only belong to one container, so to scale the other services, use `compose.yml` on its own, without `compose.dev.yml` and its fixed service ports:
+The service containers have no fixed names (`kvitt-receipt-service-1` and so on), so use `docker compose logs` in `backend/Docker` rather than `docker logs`. That also lets you run several instances of a service, which the gateway load-balances across through Consul. receipt-service and ocr-service run two instances by default (`deploy.replicas` in `compose.yml`); `--scale` overrides that. A host port can only belong to one container, so to scale the other services, use `compose.yml` on its own, without `compose.dev.yml` and its fixed service ports:
 
 ```bash
 docker compose up -d --scale receipt-service=3 --scale ocr-service=3
@@ -520,7 +520,7 @@ Flyway creates and migrates the schemas when each service starts.
 
 Everything runs with development defaults, and all credentials in the repository are for local use only.
 
-- **Token signing key:** created automatically in the `jwt-keys` volume on the first start, and only mounted into auth-service. To rotate it, run `docker compose down`, then `docker volume rm docker_jwt-keys`, then start again; everyone has to log in again. `docker compose down -v` (and `./rebuild`) deletes it too.
+- **Token signing key:** created automatically in the `jwt-keys` volume on the first start, and only mounted into auth-service. To rotate it, run `docker compose down`, then `docker volume rm kvitt_jwt-keys`, then start again; everyone has to log in again. `docker compose down -v` (and `./rebuild`) deletes it too.
 - **`JWT_EXPIRATION`:** the token lifetime in milliseconds, `3600000` (one hour) by default.
 - **`JWT_JWK_SET_URI`** and **`JWT_ISSUER`:** where the gateway and services fetch the public key, and the issuer they require. Docker sets the URI to `http://auth-service:8081/.well-known/jwks.json`; outside Docker it defaults to `localhost:8081`.
 - **`GEMINI_API_KEY`** (optional, but recommended) goes in the optional file `backend/.env` (see [`backend/.env.example`](backend/.env.example)); ocr-service reads it from there. Without it, receipts are read with Tesseract only. See [Gemini API key](#gemini-api-key-optional-but-recommended).
