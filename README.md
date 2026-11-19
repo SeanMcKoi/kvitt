@@ -55,7 +55,7 @@ The frontend only talks to the **API gateway**. The gateway checks the JWT and f
 
 | Service | Port | Responsibility | Database |
 |---|---|---|---|
-| [`api-gateway`](backend/api-gateway) | 8080 | Entry point for the frontend: validates JWTs, routes `/api/**` to the services, handles CORS | – |
+| [`api-gateway`](backend/api-gateway) | 8080 | Entry point for the frontend: validates JWTs, routes `/api/**` to the services, handles CORS and serves the combined Swagger UI | – |
 | [`auth-service`](backend/auth-service) | 8081 | Registration, login, issuing RS256 JWTs and publishing their public key | `auth_db` |
 | [`receipt-service`](backend/receipt-service) | 8082 | Receipt CRUD, receipt scans and item categories; calls ocr-service; publishes receipt events | `receipt_db` |
 | [`ocr-service`](backend/ocr-service) | 8086 | Reads receipt images with Gemini or Tesseract and parses them into a draft. Internal only: no gateway route | – |
@@ -64,7 +64,7 @@ The frontend only talks to the **API gateway**. The gateway checks the JWT and f
 | [`notification-service`](backend/notification-service) | 8085 | In-app notifications, built from receipt scan events | `notification_db` |
 | [`kvitt-events`](backend/kvitt-events) | – | Shared library with the Kafka event contract (not a running service) | – |
 
-The service ports above are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, for their Swagger UIs. receipt-service and ocr-service run two instances each, so their ports are never published (a host port can only belong to one container); ocr-service is only called by receipt-service, only receipt-service calls it, inside the Docker network. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are likewise only published with `compose.dev.yml`:
+The service ports above are only published with [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, so a service can be called directly or run from your IDE. receipt-service and ocr-service run two instances each, so their ports are never published (a host port can only belong to one container); ocr-service is only called by receipt-service, only receipt-service calls it, inside the Docker network. Supporting infrastructure, also started by Docker Compose; the Kafka and PostgreSQL host ports are likewise only published with `compose.dev.yml`:
 
 | Component | Host port | Role |
 |---|---|---|
@@ -77,9 +77,9 @@ The service ports above are only published with [`compose.dev.yml`](backend/Dock
 1. The frontend logs in with `POST /api/auth/login`. auth-service checks the password against its BCrypt hash and returns `{ id, email, token }`. Every login issues a new token.
 2. The token is a JWT signed with auth-service's RSA private key (RS256). It holds the email as subject, a `userId` claim, the issuer `kvitt-auth-service` and an expiry one hour ahead. The frontend stores it in `localStorage`, sends it as `Authorization: Bearer <token>`, and logs out when it expires.
 3. auth-service publishes the matching public key at `/.well-known/jwks.json` (the gateway has no route to it; the services fetch it from `auth-service:8081` on the Docker network). The private key is created on the first start by the one-shot `jwt-keygen` container and kept in the `jwt-keys` volume, which only auth-service mounts. Only auth-service can therefore issue tokens; everyone else can only check them.
-4. The gateway checks the token on every request except `/api/auth/login`, `/api/auth/register` and `/actuator/health`, and answers `401` when it is missing, expired or not signed by auth-service. It forwards valid requests, token included, to `lb://<service-name>`, which Spring Cloud LoadBalancer resolves through Consul. Only the routes in [`GatewayConfig`](backend/api-gateway/src/main/java/com/backend/apigateway/GatewayConfig.java) exist; services registered in Consul are not exposed automatically.
+4. The gateway checks the token on every request except `/api/auth/login`, `/api/auth/register`, `/actuator/health` and the Swagger UI and API docs, and answers `401` when it is missing, expired or not signed by auth-service. It forwards valid requests, token included, to `lb://<service-name>`, which Spring Cloud LoadBalancer resolves through Consul. Only the routes in [`GatewayConfig`](backend/api-gateway/src/main/java/com/backend/apigateway/GatewayConfig.java) exist; services registered in Consul are not exposed automatically.
 5. Each service checks the token again itself (signature, expiry, issuer and `userId` claim) and takes the caller's id from the `userId` claim through `@CurrentUserId`. No URL contains a user id: analytics and budget use `/me`. A request that reaches a service without passing the gateway still needs a valid token.
-6. `compose.yml` only publishes the gateway and the Consul UI. [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, also publishes the port of each service that runs a single instance (for its Swagger UI), the databases and Kafka, for SQL clients and tests. Calling a service on its own port doesn't bypass authentication, because the service checks the token itself.
+6. `compose.yml` only publishes the gateway and the Consul UI. [`compose.dev.yml`](backend/Docker/compose.dev.yml), which `./start` includes, also publishes the port of each service that runs a single instance, the databases and Kafka, for SQL clients and tests. Calling a service on its own port doesn't bypass authentication, because the service checks the token itself.
 
 #### Known limitations
 
@@ -214,7 +214,7 @@ cd backend/Docker
 docker compose up --build
 ```
 
-This builds and starts the whole app, the frontend included. Open http://localhost:5173 once the gateway is up (see the table under [Start the stack](#3-start-the-stack); the Swagger UIs are only published by the development setup below). Without `backend/.env`, receipts are read with Tesseract only; to use Gemini, see [Gemini API key](#gemini-api-key-optional-but-recommended). Stop it with `Ctrl+C`, or `docker compose down` in `backend/Docker`.
+This builds and starts the whole app, the frontend included. Open http://localhost:5173 once the gateway is up, or the [Swagger UI](#using-swagger-ui) at http://localhost:8080/swagger-ui.html. Without `backend/.env`, receipts are read with Tesseract only; to use Gemini, see [Gemini API key](#gemini-api-key-optional-but-recommended). Stop it with `Ctrl+C`, or `docker compose down` in `backend/Docker`.
 
 The steps below set up the development environment instead, with the Vite dev server and hot reload, and the database, Kafka and service ports published.
 
@@ -271,18 +271,22 @@ The first build downloads Maven dependencies and base images, so it takes a few 
 | Frontend | http://localhost:5173 |
 | API gateway | http://localhost:8080/api |
 | Consul UI | http://localhost:8500 |
-| Swagger UI | [auth](http://localhost:8081/swagger-ui/index.html) · [analytics](http://localhost:8083/swagger-ui/index.html) · [budget](http://localhost:8084/swagger-ui/index.html) · [notifications](http://localhost:8085/swagger-ui/index.html) (see below for signing in). receipt-service runs two instances, so its port isn't published |
+| Swagger UI | http://localhost:8080/swagger-ui.html, for every service (see below) |
 
 #### Using Swagger UI
 
+The gateway serves one Swagger UI for all services at http://localhost:8080/swagger-ui.html. Pick a service under **Select a definition** at the top right. Each service's OpenAPI spec is fetched through the gateway at `/api-docs/<service>` (for example `/api-docs/receipt-service`), and **Try it out** sends its requests through the gateway too, so receipt-service is covered even though it runs two instances. ocr-service isn't listed because it has no gateway route. It's served by every setup, the quick start included, since only the gateway port is needed.
+
 Every endpoint except login and register needs a token, so get one first:
 
-1. Open the [auth Swagger UI](http://localhost:8081/swagger-ui/index.html), expand `POST /api/auth/login` and click **Try it out**.
+1. Select **auth-service**, expand `POST /api/auth/login` and click **Try it out**.
 2. Enter `{ "email": "demo@user.com", "password": "password123" }` and click **Execute**.
 3. Copy the `token` value from the response body, without the quotes.
-4. Open the Swagger UI of the service you want to call, click **Authorize** at the top right, paste the token (without `Bearer `) and click **Authorize**.
+4. Select any other service, click **Authorize**, paste the token (without `Bearer `) and click **Authorize**.
 
-Swagger now sends the token with every request on that page. The token is valid for one hour; after that, requests return `401` and you need a new one. Each service's Swagger UI keeps its own token, so authorize again on each one. auth-service's Swagger UI has no **Authorize** button because its endpoints don't need a token.
+Swagger now sends the token with every request, and keeps it when you switch to another service or reload the page, since all services use the same `bearerAuth` scheme. The token is valid for one hour; after that, requests return `401` and you need a new one. auth-service has no **Authorize** button because its endpoints don't need a token.
+
+With `./start`, each single-instance service also serves its own Swagger UI on its own port, for example http://localhost:8081/swagger-ui/index.html for auth-service.
 
 Log in with the demo user, or register a new account on the login page:
 
@@ -410,7 +414,7 @@ npm run lint    # ESLint
 
 ## API reference
 
-All endpoints are reached through the gateway on `http://localhost:8080`. Everything except login and register requires `Authorization: Bearer <token>`, and every endpoint works on the signed-in user's own data. The Swagger UI of each service documents the request and response bodies.
+All endpoints are reached through the gateway on `http://localhost:8080`. Everything except login and register requires `Authorization: Bearer <token>`, and every endpoint works on the signed-in user's own data. The [Swagger UI](#using-swagger-ui) documents the request and response bodies.
 
 **Auth** (public)
 

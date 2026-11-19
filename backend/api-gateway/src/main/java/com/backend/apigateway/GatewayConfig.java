@@ -5,12 +5,22 @@ import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.List;
+
 @Configuration
 public class GatewayConfig {
 
+    private static final List<String> DOCUMENTED_SERVICES = List.of(
+            "auth-service",
+            "receipt-service",
+            "analytics-service",
+            "budget-service",
+            "notification-service"
+    );
+
     @Bean
     public RouteLocator routes(RouteLocatorBuilder builder) {
-        return builder.routes()
+        RouteLocatorBuilder.Builder routes = builder.routes()
 
                 .route("auth-service", route -> route
                         .path("/api/auth/**")
@@ -30,8 +40,15 @@ public class GatewayConfig {
 
                 .route("notification-service", route -> route
                         .path("/api/notifications/**")
-                        .uri("lb://notification-service"))
+                        .uri("lb://notification-service"));
 
-                .build();
+        for (String service : DOCUMENTED_SERVICES) {
+            routes.route(service + "-api-docs", route -> route
+                    .path("/api-docs/" + service)
+                    .filters(filter -> filter.setPath("/v3/api-docs"))
+                    .uri("lb://" + service));
+        }
+
+        return routes.build();
     }
 }
