@@ -282,9 +282,9 @@ Every endpoint except login and register needs a token, so get one first:
 1. Select **auth-service**, expand `POST /api/auth/login` and click **Try it out**.
 2. Enter `{ "email": "demo@user.com", "password": "password123" }` and click **Execute**.
 3. Copy the `token` value from the response body, without the quotes.
-4. Select the service you want to call, click **Authorize**, paste the token (without `Bearer `) and click **Authorize**.
+4. Select any other service, click **Authorize**, paste the token (without `Bearer `) and click **Authorize**.
 
-Swagger now sends the token with every request to that service. Switching to another service clears it, so authorize again after each switch. The token is valid for one hour; after that, requests return `401` and you need a new one. auth-service has no **Authorize** button because its endpoints don't need a token.
+Swagger now sends the token with every request, and keeps it when you switch to another service or reload the page, since all services use the same `bearerAuth` scheme. The token is valid for one hour; after that, requests return `401` and you need a new one. auth-service has no **Authorize** button because its endpoints don't need a token.
 
 With `./start`, each single-instance service also serves its own Swagger UI on its own port, for example http://localhost:8081/swagger-ui/index.html for auth-service.
 
