@@ -1,6 +1,5 @@
 import type { AppNotification } from "../types/notification";
-
-const API_URL = "http://localhost:8080/api";
+import { API_URL } from "./config";
 
 export async function getNotifications(
   token: string,

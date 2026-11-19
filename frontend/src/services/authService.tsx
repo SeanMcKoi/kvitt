@@ -1,6 +1,5 @@
 import type { LoginResponse, User } from "../types/auth";
-
-const API_URL = "http://localhost:8080/api";
+import { API_URL } from "./config";
 
 const TOKEN_KEY = "kvitt_token";
 const USER_KEY = "kvitt_user";
